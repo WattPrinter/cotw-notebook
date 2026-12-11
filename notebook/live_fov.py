@@ -1,4 +1,4 @@
-"""Live first-person FOV & weapon viewmodel FOV controller for verified COTW builds.
+"""Live first-person FOV & weapon viewmodel FOV controller for COTW.
 
 Adjusts two distinct Apex Engine first-person camera parameters live in memory while
 the game is running (no disk modifications, no restart required):
@@ -7,14 +7,14 @@ the game is running (no disk modifications, no restart required):
    ADF instances: default/prone/free-look weapon FOV stock 33 -> up to 120, scope distance stock 28,
    and iron-sight distance stock 20).
 
-Every write verifies the game executable SHA-256 and re-validates the exact in-memory
-structure signatures immediately before touching any bytes.
+The world setting is identified from the loaded executable’s FOV lookup instructions.
+Weapon camera parameters are checked against their structure signatures before writing.
 """
 from __future__ import annotations
 
 import ctypes
 from ctypes import wintypes
-import hashlib
+import re
 import math
 import struct
 
@@ -28,13 +28,15 @@ from .process_mem import (
     kernel32,
 )
 
-VERIFIED_SHA256 = "f13154dab7a888a13a85d8861904a1489e7cbfe082c866989ade6c984b66a706"
-
-# Verified RVAs / offsets in theHunterCotW_F.exe (VERIFIED_SHA256 — Goodnight Ranch DLC build):
-SETTINGS_MANAGER_RVA = 0x0280A518
+# mov edx, 0x38; load settings manager; call int getter; update camera world FOV
+WORLD_FOV_LOOKUP = re.compile(
+    rb"\xba\x38\x00\x00\x00\x48\x8b\x0d(....)\xe8(....)"
+    rb"\x66\x0f\x6e\xc0\x0f\x5b\xc0\xf3\x0f\x11\x83\xa4\x00\x00\x00",
+    re.DOTALL,
+)
+SETTINGS_GETTER = bytes.fromhex("49 8b 82 70 10 00 00 48 63 ca 8b 04 88 c3")
 SETTINGS_ARRAY_OFFSET = 0x1070
-GAME_FOV_INDEX = 0x38
-GAME_FOV_OFFSET = GAME_FOV_INDEX * 4  # 0xE0
+GAME_FOV_OFFSET = 0x38 * 4
 
 # Process access flags strictly for live FOV inspection & adjustment
 PROCESS_QUERY_INFORMATION = 0x0400
@@ -172,12 +174,49 @@ def classify_camera_params_block(block: bytes, base_va: int, str_va: int) -> str
     return None
 
 
+def locate_settings_pointer(handle, base: int, image: bytes) -> int | None:
+    """Resolve the settings pointer from a unique, corroborated FOV lookup."""
+    pe, = struct.unpack_from("<I", image, 0x3C)
+    if image[:2] != b"MZ" or image[pe:pe + 4] != b"PE\x00\x00":
+        return None
+    sections, = struct.unpack_from("<H", image, pe + 6)
+    optional_size, = struct.unpack_from("<H", image, pe + 20)
+    section_header = pe + 24 + optional_size
+    text = None
+    data_ranges = []
+    for index in range(sections):
+        header = section_header + 40 * index
+        name = image[header:header + 8].rstrip(b"\x00")
+        size, rva, raw_size, raw_offset = struct.unpack_from("<IIII", image, header + 8)
+        if name == b".text":
+            text = rva, image[raw_offset:raw_offset + raw_size]
+        if name == b".data":
+            data_ranges.append((rva, rva + size))
+    if text is None:
+        return None
+    rva, instructions = text
+    pointers = set()
+    for match in WORLD_FOV_LOOKUP.finditer(instructions):
+        instruction = rva + match.start()
+        pointer = instruction + 12 + int.from_bytes(match[1], "little", signed=True)
+        getter = instruction + 17 + int.from_bytes(match[2], "little", signed=True)
+        if not any(start <= pointer <= end - 8 for start, end in data_ranges):
+            continue
+        if not rva <= getter <= rva + len(instructions) - 133:
+            continue
+        if SETTINGS_GETTER not in instructions[getter - rva:getter - rva + 133]:
+            continue
+        if _read_bytes(handle, base + instruction, len(match[0])) == match[0]:
+            pointers.add(base + pointer)
+    return next(iter(pointers)) if len(pointers) == 1 else None
+
+
 class LiveFovController:
-    """Thread-safe verified-build live FOV reader and writer for theHunterCotW_F.exe."""
+    """Live FOV reader and writer for theHunterCotW_F.exe."""
 
     def __init__(self):
         self.process_key = None
-        self.base = None
+        self.settings_pointer = None
         self.failure = None
         self.cached_camera_addrs: list[tuple[int, str, int]] = []  # (base_va, kind, str_va)
 
@@ -192,9 +231,9 @@ class LiveFovController:
             return None, None, f"无法打开游戏进程进行实时调节（错误 {err}）"
         return handle, pid, None
 
-    def _verify_process(self, handle, key) -> None:
+    def _locate_process(self, handle, key) -> None:
         self.process_key = key
-        self.base = None
+        self.settings_pointer = None
         self.failure = None
         self.cached_camera_addrs = []
 
@@ -204,20 +243,8 @@ class LiveFovController:
         buffer = ctypes.create_unicode_buffer(32768)
         length = wintypes.DWORD(len(buffer))
         if not query(handle, 0, buffer, ctypes.byref(length)):
-            self.failure = "无法确认游戏版本"
+            self.failure = "无法读取游戏程序路径"
             return
-        digest = hashlib.sha256()
-        try:
-            with open(buffer.value, "rb") as source:
-                for chunk in iter(lambda: source.read(1024 * 1024), b""):
-                    digest.update(chunk)
-        except OSError:
-            self.failure = "无法读取游戏主程序"
-            return
-        if digest.hexdigest() != VERIFIED_SHA256:
-            self.failure = "当前游戏版本未验证，实时视角调节已安全禁用"
-            return
-
         psapi = ctypes.WinDLL("psapi", use_last_error=True)
         psapi.EnumProcessModules.argtypes = [
             wintypes.HANDLE,
@@ -236,7 +263,14 @@ class LiveFovController:
         for module in modules[:count]:
             name = ctypes.create_unicode_buffer(512)
             if psapi.GetModuleBaseNameW(handle, module, name, len(name)) and name.value.lower() == "thehuntercotw_f.exe":
-                self.base = int(module)
+                try:
+                    with open(buffer.value, "rb") as executable:
+                        self.settings_pointer = locate_settings_pointer(handle, int(module), executable.read())
+                except (OSError, struct.error):
+                    self.failure = "无法读取游戏视野指令"
+                    return
+                if self.settings_pointer is None:
+                    self.failure = "未能定位游戏的视野参数"
                 return
         self.failure = "未找到游戏主模块"
 
@@ -246,13 +280,13 @@ class LiveFovController:
             return "无法确认游戏进程"
         key = (pid, start)
         if self.process_key != key:
-            self._verify_process(handle, key)
-        if not self.base:
+            self._locate_process(handle, key)
+        if self.settings_pointer is None:
             return self.failure or "实时视角不可用"
         return None
 
     def _resolve_world_fov_addr(self, handle) -> int | None:
-        sm_raw = _read_bytes(handle, self.base + SETTINGS_MANAGER_RVA, 8)
+        sm_raw = _read_bytes(handle, self.settings_pointer, 8)
         if not sm_raw:
             return None
         (sm_ptr,) = struct.unpack("<Q", sm_raw)
