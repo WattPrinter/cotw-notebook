@@ -130,8 +130,8 @@ class MapMarksStore:
     def lake_brush_strokes(self, reserve_id: int, species_code: str) -> list:
         return list(self._lake_brush.get(self._key(reserve_id, species_code), []))
 
-    def add_lake_brush_stroke(self, reserve_id: int, species_code: str, radius: float, points: list) -> None:
-        self._lake_brush.setdefault(self._key(reserve_id, species_code), []).append((radius, list(points)))
+    def add_lake_brush_stroke(self, reserve_id: int, species_code: str, radius: float, points: list, *, erase: bool = False) -> None:
+        self._lake_brush.setdefault(self._key(reserve_id, species_code), []).append((radius, list(points), erase))
         self._save()
 
     def get_main_lakes(self, reserve_id: int, species_code: str) -> set[str]:
