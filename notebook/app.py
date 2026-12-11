@@ -26,6 +26,7 @@ from . import (
     live_player,
     map_colorizer,
     map_detail,
+    map_lakes,
     map_marks,
     official_maps,
     paths,
@@ -664,6 +665,10 @@ class COTWNotebookApp:
         self.live_game_hour = 9.0
         self._scrubbing_schedule = False
         self._map_base_img: Image.Image | None = None
+        self._lake_source: Image.Image | None = None
+        self._lake_geometry: map_lakes.WaterBrush | None = None
+        self._lake_brush_stroke = None
+        self._lake_brush_job = None
         self._pressure_overlay_img: Image.Image | None = None
         self._pressure_cache_key = None
         self._map_tk_img = None
@@ -966,7 +971,7 @@ class COTWNotebookApp:
         self.map_canvas.bind("<ButtonRelease-1>", self._on_map_drag_end)
         self.map_canvas.bind("<Double-Button-1>", self._on_map_double_click)
         self.map_canvas.bind("<Motion>", self._on_map_hover)
-        self.map_canvas.bind("<Leave>", lambda _e: setattr(self, "_hover_canvas_pos", None))
+        self.map_canvas.bind("<Leave>", self._on_map_leave)
         self.map_canvas.bind("<ButtonPress-3>", self._on_map_right_press)
         self.map_canvas.bind("<Control-Button-3>", self._on_map_ctrl_right_click)
         self.map_canvas.bind("<B3-Motion>", self._on_map_right_drag)
@@ -1172,6 +1177,7 @@ class COTWNotebookApp:
                 break
 
     def _select_reserve(self, reserve: reserves.ReserveInfo):
+        self._finish_lake_brush()
         self.current_reserve = reserve
         self.cfg["last_reserve_id"] = reserve.reserve_id
         settings_mod.save_settings(self.cfg)
@@ -1341,6 +1347,7 @@ class COTWNotebookApp:
         name_lbl.configure(bg=bg)
 
     def _select_species(self, sp: species_db.SpeciesInfo):
+        self._finish_lake_brush()
         self.current_species = sp
         self._pressure_cache_key = None
         self._fur_hover.hide_now()
@@ -1548,7 +1555,7 @@ class COTWNotebookApp:
         return self.current_reserve.norm_to_world(u, v)
 
     def _on_map_wheel(self, event):
-        if self._drawing_draft:
+        if self._drawing_draft or self._lake_brush_stroke is not None:
             return "break"
         factor = 1.2 if event.delta > 0 else 1 / 1.2
         old_zoom = self._map_zoom
@@ -1645,15 +1652,22 @@ class COTWNotebookApp:
             self.main_lake_btn.configure(
                 text="✓ 完成主湖设置", bg="#16327a", fg="#dcebff", highlightbackground="#5c9aff"
             )
-            self.map_canvas.configure(cursor="hand2")
-            self.set_toast("按右键设定主湖 · 金色为已设定，青色为未设定")
+            self.map_canvas.configure(cursor="circle")
+            self.set_toast("按住右键刷过水面 · 金色为已刷，青色为未刷")
         else:
             self.main_lake_btn.configure(
                 text="★ 设置主湖", bg=BG_CARD, fg="#6eb0ff", highlightbackground="#2b5599"
             )
             self.map_canvas.configure(cursor="crosshair")
+            self._finish_lake_brush()
             self.set_toast("已完成主湖设置")
         self._render_map()
+
+    def _map_water_bodies(self) -> map_lakes.WaterBrush | None:
+        if self._map_base_img is not self._lake_source:
+            self._lake_source = self._map_base_img
+            self._lake_geometry = map_lakes.WaterBrush(self._lake_source) if self._lake_source is not None else None
+        return self._lake_geometry
 
     def _try_toggle_main_lake_at(self, cx: float, cy: float) -> bool:
         sp = self.current_species
@@ -1663,11 +1677,11 @@ class COTWNotebookApp:
         if not uv:
             return False
         lake_id = official_maps.hit_test_drink_lake(
-            self.current_reserve, sp.code, sp.en_name, uv[0], uv[1]
+            self.current_reserve, sp.code, sp.en_name, *uv
         )
         if not lake_id:
             if self._main_lake_mode:
-                self.set_toast("此处没有当前物种可设为主湖的饮水湖泊")
+                self.set_toast("此处未识别到水面，请在青色或金色水面上按右键")
             return False
         now_main = self.marks.toggle_main_lake(self.current_reserve.reserve_id, sp.code, lake_id)
         cnt = len(self.marks.get_main_lakes(self.current_reserve.reserve_id, sp.code))
@@ -1929,9 +1943,46 @@ class COTWNotebookApp:
                     dash=(6, 4), tags="draft_marks",
                 )
 
+    def _draw_lake_brush_cursor(self):
+        self.map_canvas.delete("lake_brush_cursor")
+        if self._main_lake_mode and self._hover_canvas_pos is not None:
+            x, y = self._hover_canvas_pos
+            self.map_canvas.create_oval(
+                x - 18, y - 18, x + 18, y + 18, outline="#fff2bb", width=2,
+                tags="lake_brush_cursor",
+            )
+
+    def _on_map_leave(self, _event):
+        self._hover_canvas_pos = None
+        self.map_canvas.delete("lake_brush_cursor")
+
+    def _preview_lake_brush(self):
+        self._lake_brush_job = None
+        self._render_map()
+
+    def _finish_lake_brush(self):
+        stroke, self._lake_brush_stroke = self._lake_brush_stroke, None
+        if self._lake_brush_job is not None:
+            self.root.after_cancel(self._lake_brush_job)
+            self._lake_brush_job = None
+        if stroke is None or self.current_species is None:
+            return
+        brush = self._map_water_bodies()
+        if brush is not None and brush.mask([stroke]).any():
+            radius, points = stroke
+            self.marks.add_lake_brush_stroke(
+                self.current_reserve.reserve_id, self.current_species.code, radius, points
+            )
+        self._render_map()
+
     def _on_map_right_press(self, event):
         if self._main_lake_mode:
-            self._try_toggle_main_lake_at(event.x, event.y)
+            uv = self._canvas_to_norm(event.x, event.y)
+            if uv is not None and self.current_species is not None:
+                self._finish_lake_brush()
+                _, _, width, height = self._map_draw_rect
+                self._lake_brush_stroke = (18 / max(1, min(width, height)), [uv])
+                self._preview_lake_brush()
             return "break"
         if not self.current_species:
             return
@@ -1946,7 +1997,18 @@ class COTWNotebookApp:
         self._active_draft_canvas_pts = [event.x, event.y]
 
     def _on_map_right_drag(self, event):
-        if self._main_lake_mode or not self.current_species:
+        if self._main_lake_mode:
+            self._hover_canvas_pos = (event.x, event.y)
+            self._draw_lake_brush_cursor()
+            uv = self._canvas_to_norm(event.x, event.y)
+            if self._lake_brush_stroke is not None and uv is not None:
+                points = self._lake_brush_stroke[1]
+                if uv != points[-1]:
+                    points.append(uv)
+                    if self._lake_brush_job is None:
+                        self._lake_brush_job = self.root.after(32, self._preview_lake_brush)
+            return "break"
+        if not self.current_species:
             return
         uv = self._canvas_to_norm(event.x, event.y)
         if uv is None:
@@ -1963,6 +2025,9 @@ class COTWNotebookApp:
             self._erase_at_canvas(event.x, event.y, uv)
 
     def _on_map_right_release(self, _event):
+        if self._main_lake_mode:
+            self._finish_lake_brush()
+            return "break"
         self.map_canvas.delete("eraser_ring")
         if self._drawing_draft:
             self._commit_active_draft()
@@ -2002,6 +2067,7 @@ class COTWNotebookApp:
 
     def _on_map_hover(self, event):
         self._hover_canvas_pos = (float(event.x), float(event.y))
+        self._draw_lake_brush_cursor()
         points = self._drink_points_at(event.x, event.y)
         if points and not self._main_lake_mode and not self._drawing_draft:
             point = points[0]
@@ -2015,7 +2081,7 @@ class COTWNotebookApp:
             if self._drawing_draft:
                 mode_tip = "正在画虚线 · 松开右键完成"
             elif self._main_lake_mode:
-                mode_tip = "按右键设定主湖 · 金色已设定 · 青色未设定"
+                mode_tip = "按住右键刷过水面 · 金色已刷"
             elif self._eraser_mode:
                 mode_tip = "右键擦除红标 · 双击标记死亡点"
             else:
@@ -2130,11 +2196,32 @@ class COTWNotebookApp:
                 main_lake_ids=main_lakes,
                 editing=self._main_lake_mode,
             )
-            if band is not None:
+            if band is not None and not self._main_lake_mode:
                 band_scaled = map_detail.render_piece(band, self._map_draw_rect, visible, smooth=False)
                 frame = Image.alpha_composite(frame, band_scaled)
-            else:
+            elif not self._main_lake_mode:
                 self._fetch_habitat_band_async(self.current_reserve, sp, "drink")
+
+            strokes = self.marks.lake_brush_strokes(self.current_reserve.reserve_id, sp.code)
+            if self._lake_brush_stroke is not None:
+                strokes.append(self._lake_brush_stroke)
+            if self._main_lake_mode or strokes:
+                bodies = self._map_water_bodies()
+                if bodies is not None:
+                    water = bodies.overlay(strokes, editing=self._main_lake_mode)
+                    frame = Image.alpha_composite(
+                        frame, map_detail.render_piece(water, self._map_draw_rect, visible, smooth=False)
+                    )
+
+            if band is not None and self._main_lake_mode:
+                # Preserve old main-lake labels without repainting the new manual selections.
+                legacy_gold = band.copy()
+                legacy_gold.putalpha(
+                    band.getchannel("A").point(lambda alpha: 255 if alpha == 255 else 0)
+                )
+                frame = Image.alpha_composite(
+                    frame, map_detail.render_piece(legacy_gold, self._map_draw_rect, visible, smooth=False)
+                )
 
         # 2) Per-species dynamic relative hunting-pressure clouds
         if not self._main_lake_mode and self.layer_pressure.get() and sp and kills:
@@ -2187,9 +2274,10 @@ class COTWNotebookApp:
         if self._main_lake_mode:
             c.create_text(
                 cw // 2, 16, anchor="n", fill="#ffe39b",
-                text="主湖编辑中 · 按右键设定主湖 · 金色已设定 / 青色未设定",
+                text="主湖编辑中 · 按住右键刷过水面 · 金色已刷 / 青色未刷",
                 font=("Microsoft YaHei UI", 11, "bold"),
             )
+            self._draw_lake_brush_cursor()
 
     def _poll_detail_tiles(self):
         self._detail_job = None
@@ -2434,6 +2522,7 @@ class COTWNotebookApp:
         HarvestJournalModal(self)
 
     def _on_close(self):
+        self._finish_lake_brush()
         self._cancel_map_click()
         self._closed = True
         if self._detail_job is not None:

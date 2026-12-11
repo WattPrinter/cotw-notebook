@@ -16,6 +16,7 @@ class MapMarksStore:
         self._data: dict[str, list[list[list[float]]]] = {}
         self._main_lakes: dict[str, list[str]] = {}
         self._death_pins: dict[str, list[dict]] = {}
+        self._lake_brush: dict[str, list] = {}
         self._load()
 
     @staticmethod
@@ -32,15 +33,17 @@ class MapMarksStore:
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
-                if "_strokes" in raw or "_main_lakes" in raw or "_death_pins" in raw:
+                if "_strokes" in raw or "_main_lakes" in raw or "_death_pins" in raw or "_lake_brush" in raw:
                     self._data = dict(raw.get("_strokes") or {})
                     self._main_lakes = dict(raw.get("_main_lakes") or {})
                     self._death_pins = dict(raw.get("_death_pins") or {})
+                    self._lake_brush = dict(raw.get("_lake_brush") or {})
                 else:
                     # Legacy flat format: all keys are strokes
                     self._data = raw
                     self._main_lakes = {}
                     self._death_pins = {}
+                    self._lake_brush = {}
                 return True
         except (OSError, ValueError):
             return False
@@ -59,11 +62,12 @@ class MapMarksStore:
         self._data = {}
         self._main_lakes = {}
         self._death_pins = {}
+        self._lake_brush = {}
 
     def _save(self) -> None:
         self.file_path.parent.mkdir(parents=True, exist_ok=True)
         payload = json.dumps(
-            {"_strokes": self._data, "_main_lakes": self._main_lakes, "_death_pins": self._death_pins},
+            {"_strokes": self._data, "_main_lakes": self._main_lakes, "_death_pins": self._death_pins, "_lake_brush": self._lake_brush},
             ensure_ascii=False,
         )
         # Preserve previous good file as rolling backup BEFORE overwriting primary file
@@ -76,7 +80,7 @@ class MapMarksStore:
                     bak_tmp.replace(self.backup_path)
             except OSError:
                 pass
-        elif self._data or self._main_lakes or self._death_pins:
+        elif self._data or self._main_lakes or self._death_pins or self._lake_brush:
             try:
                 bak_tmp = self.backup_path.with_suffix(".tmp")
                 bak_tmp.write_text(payload, encoding="utf-8")
@@ -122,6 +126,13 @@ class MapMarksStore:
         if key in self._death_pins:
             self._death_pins.pop(key, None)
             self._save()
+
+    def lake_brush_strokes(self, reserve_id: int, species_code: str) -> list:
+        return list(self._lake_brush.get(self._key(reserve_id, species_code), []))
+
+    def add_lake_brush_stroke(self, reserve_id: int, species_code: str, radius: float, points: list) -> None:
+        self._lake_brush.setdefault(self._key(reserve_id, species_code), []).append((radius, list(points)))
+        self._save()
 
     def get_main_lakes(self, reserve_id: int, species_code: str) -> set[str]:
         return set(self._main_lakes.get(self._key(reserve_id, species_code)) or [])
