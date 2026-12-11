@@ -678,7 +678,7 @@ class COTWNotebookApp:
         self._map_pan_x = 0.0
         self._map_pan_y = 0.0
         self._map_drag_origin = None
-        self._map_click_job = None
+        self._map_dragged = False
         self._map_draw_rect = (0, 0, 1, 1)
         self._badge_tk = None
         self._medal_icons: dict[str, ImageTk.PhotoImage] = {}
@@ -951,25 +951,23 @@ class COTWNotebookApp:
             bg="#362c14", fg="#ffe066", hover_bg="#4f401b", hover_fg="#fff2a6",
             border_color="#8a6f28", padx=9, pady=2, font=("Microsoft YaHei UI", 8, "bold"),
         ).pack(side="left")
-        _make_modern_button(
-            map_actions, "☠ 标记死亡点", self._prompt_death_pin_hotkey,
-            bg="#4a1620", fg="#ff9eb0", hover_bg="#6b1d2c", hover_fg="#ffd6de",
-            border_color="#c43b54", padx=9, pady=2, font=("Microsoft YaHei UI", 8, "bold"),
-        ).pack(side="left", padx=(8, 0))
-
-        self.coord_var = tk.StringVar(value="左键平移 · 滚轮缩放 · 双击标记死亡点")
+        self.coord_var = tk.StringVar(value="左键平移 · 滚轮缩放 · 单击管理死亡点")
         tk.Label(map_actions, textvariable=self.coord_var, bg=BG_HEADER, fg=TEXT_SUB, font=("Consolas", 9)).pack(side="right")
 
         self._hover_canvas_pos: tuple[float, float] | None = None
         self.map_canvas = tk.Canvas(parent, bg="#12100b", highlightthickness=0, cursor="crosshair")
         self.map_canvas.pack(fill="both", expand=True)
+        self._map_click_menu = tk.Menu(
+            self.root, tearoff=0, bg=BG_CARD, fg=TEXT_MAIN,
+            activebackground="#6b1d2c", activeforeground="#ffffff",
+            font=("Microsoft YaHei UI", 9),
+        )
         self.map_canvas.bind("<Configure>", lambda _e: self._render_map())
         self.map_canvas.bind("<MouseWheel>", self._on_map_wheel)
         self.map_canvas.bind("<ButtonPress-1>", self._on_map_drag_start)
         self.map_canvas.bind("<Control-Button-1>", self._on_map_ctrl_click)
         self.map_canvas.bind("<B1-Motion>", self._on_map_drag_move)
         self.map_canvas.bind("<ButtonRelease-1>", self._on_map_drag_end)
-        self.map_canvas.bind("<Double-Button-1>", self._on_map_double_click)
         self.map_canvas.bind("<Motion>", self._on_map_hover)
         self.map_canvas.bind("<Leave>", self._on_map_leave)
         self.map_canvas.bind("<ButtonPress-3>", self._on_map_right_press)
@@ -1558,6 +1556,7 @@ class COTWNotebookApp:
     def _on_map_drag_start(self, event):
         if self._lake_brush_stroke is not None:
             return "break"
+        self._map_dragged = False
         self._map_drag_origin = (event.x, event.y, self._map_pan_x, self._map_pan_y)
 
     def _on_map_ctrl_click(self, event):
@@ -1571,6 +1570,7 @@ class COTWNotebookApp:
         sx, sy, px, py = self._map_drag_origin
         if abs(event.x - sx) <= 3 and abs(event.y - sy) <= 3:
             return
+        self._map_dragged = True
         self._map_pan_x = px + (event.x - sx)
         self._map_pan_y = py + (event.y - sy)
         self._render_map()
@@ -1578,42 +1578,14 @@ class COTWNotebookApp:
     def _on_map_drag_end(self, event):
         origin = self._map_drag_origin
         self._map_drag_origin = None
-        if not origin or self._main_lake_mode:
+        if not origin or self._map_dragged or self._main_lake_mode:
             return
         sx, sy, _px, _py = origin
         if (event.x - sx) ** 2 + (event.y - sy) ** 2 > 25:
             return
-        if self._find_death_pin_at(event.x, event.y) < 0 and not self._drink_points_at(event.x, event.y):
-            return
-        self._cancel_map_click()
-        delay = ctypes.windll.user32.GetDoubleClickTime() + 30
-        context = (self.current_reserve, self.current_species)
-        self._map_click_job = self.root.after(delay, self._show_map_click_details, event, context)
-
-    def _show_map_click_details(self, event, context):
-        self._map_click_job = None
-        if self._main_lake_mode or context != (self.current_reserve, self.current_species):
-            return
-        idx = self._find_death_pin_at(event.x, event.y)
-        if idx >= 0:
-            self._show_death_pin_menu(event, idx)
-            return
-        points = self._drink_points_at(event.x, event.y)
-        if points:
-            self._show_drink_details(points)
-
-    def _cancel_map_click(self):
-        if self._map_click_job is not None:
-            self.root.after_cancel(self._map_click_job)
-            self._map_click_job = None
-
-    def _on_map_double_click(self, event):
-        self._cancel_map_click()
-        self._map_drag_origin = None
         position = self._canvas_to_world(event.x, event.y)
-        if position is not None:
-            self._record_death_pin_at_world(*position)
-        return "break"
+        if position is not None and self.current_species is not None:
+            self._show_map_click_menu(event, position)
 
     def _canvas_to_norm(self, cx: float, cy: float) -> tuple[float, float] | None:
         left, top, dw, dh = self._map_draw_rect
@@ -1709,9 +1681,6 @@ class COTWNotebookApp:
         self.map_canvas.delete("live_draft")
         self._draw_draft_strokes()
 
-    def _prompt_death_pin_hotkey(self):
-        self.set_toast("☠ 双击地图标记死亡点，也可将指针移到目标位置后按 M")
-
     def _record_death_pin_at_world(self, wx: float, wz: float):
         if not self.current_species:
             return
@@ -1722,7 +1691,7 @@ class COTWNotebookApp:
         pins = self.marks.get_death_pins(self.current_reserve.reserve_id, self.current_species.code)
         self._draw_death_pins()
         self.set_toast(
-            f"☠ 已在指针位置 ({wx:.0f}, {wz:.0f}) 标记死亡点 #{len(pins)}（左键点击可清除）"
+            f"☠ 已在指针位置 ({wx:.0f}, {wz:.0f}) 标记死亡点 #{len(pins)}（单击标记可打开清除菜单）"
         )
 
     def _record_death_pin_at_cursor(self) -> bool:
@@ -1839,29 +1808,18 @@ class COTWNotebookApp:
             self._draw_death_pins()
             self.set_toast(f"✓ 已清除猎物死亡标记 #{idx + 1}")
 
-    def _show_death_pin_menu(self, event, idx: int):
-        if not self.current_species:
-            return
-        pins = self.marks.get_death_pins(self.current_reserve.reserve_id, self.current_species.code)
-        if not (0 <= idx < len(pins)):
-            return
-        pin = pins[idx]
-        ts_part = f" · {pin['ts']}" if pin.get("ts") else ""
-        menu = tk.Menu(
-            self.root, tearoff=0, bg=BG_CARD, fg=TEXT_MAIN,
-            activebackground="#6b1d2c", activeforeground="#ffffff",
-            font=("Microsoft YaHei UI", 9),
-        )
-        menu.add_command(
-            label=f"☠ 死亡标记 #{idx + 1} ({pin['x']:.0f}, {pin['z']:.0f}){ts_part}",
-            state="disabled",
-        )
-        menu.add_separator()
-        menu.add_command(
-            label="🗑 清除此标记",
-            command=lambda i=idx: self._delete_death_pin(i),
-        )
-        menu.add_command(label="取消")
+    def _show_map_click_menu(self, event, position):
+        menu = self._map_click_menu
+        menu.delete(0, "end")
+        idx = self._find_death_pin_at(event.x, event.y)
+        if idx >= 0:
+            menu.add_command(label="清除死亡点", command=lambda: self._delete_death_pin(idx))
+        else:
+            menu.add_command(label="添加死亡点", command=lambda: self._record_death_pin_at_world(*position))
+
+        points = self._drink_points_at(event.x, event.y)
+        if points:
+            menu.add_command(label="查看饮水点详情", command=lambda: self._show_drink_details(points))
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:
@@ -2055,7 +2013,7 @@ class COTWNotebookApp:
             elif self._main_lake_mode:
                 mode_tip = "右键涂刷 · Shift + 右键擦除"
             else:
-                mode_tip = "右键拖动绘制虚线 · 双击标记死亡点"
+                mode_tip = "右键拖动绘制虚线 · 单击管理死亡点"
             self.coord_var.set(f"X: {wpos[0]:.0f}   Z: {wpos[1]:.0f}   |   {mode_tip}")
 
     def _on_map_right_click(self, event):
@@ -2484,7 +2442,6 @@ class COTWNotebookApp:
 
     def _on_close(self):
         self._finish_lake_brush()
-        self._cancel_map_click()
         self._closed = True
         if self._detail_job is not None:
             self.root.after_cancel(self._detail_job)
