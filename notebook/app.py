@@ -664,8 +664,8 @@ class COTWNotebookApp:
         self.live_game_hour = 9.0
         self._scrubbing_schedule = False
         self._map_base_img: Image.Image | None = None
-        self._lake_source: Image.Image | None = None
         self._lake_geometry: map_lakes.WaterBrush | None = None
+        self._lake_legacy_visible: Image.Image | None = None
         self._lake_brush_stroke = None
         self._lake_brush_job = None
         self._lake_brush_shift = False
@@ -1556,6 +1556,8 @@ class COTWNotebookApp:
             self._render_map()
 
     def _on_map_drag_start(self, event):
+        if self._lake_brush_stroke is not None:
+            return "break"
         self._map_drag_origin = (event.x, event.y, self._map_pan_x, self._map_pan_y)
 
     def _on_map_ctrl_click(self, event):
@@ -1659,12 +1661,6 @@ class COTWNotebookApp:
         if overlay is None:
             return None
         return overlay.getchannel("A").point(lambda alpha: 255 if alpha == 255 else 0)
-
-    def _map_water_bodies(self) -> map_lakes.WaterBrush | None:
-        if self._map_base_img is not self._lake_source:
-            self._lake_source = self._map_base_img
-            self._lake_geometry = map_lakes.WaterBrush(self._lake_source) if self._lake_source is not None else None
-        return self._lake_geometry
 
     def _try_toggle_main_lake_at(self, cx: float, cy: float) -> bool:
         sp = self.current_species
@@ -1949,14 +1945,14 @@ class COTWNotebookApp:
             self._lake_brush_job = None
         if stroke is None or self.current_species is None:
             return
-        brush = self._map_water_bodies()
+        brush = self._lake_geometry
         radius, points, erase = stroke
         if brush is not None:
             sp = self.current_species
             reserve_id = self.current_reserve.reserve_id
             if erase:
                 strokes = self.marks.lake_brush_strokes(reserve_id, sp.code)
-                legacy = self._legacy_lake_mask(sp)
+                legacy = self._lake_legacy_visible
                 prior = brush.mask(strokes, legacy)
                 changed = (prior & ~brush.mask([*strokes, stroke], legacy)).any()
             else:
@@ -2118,6 +2114,8 @@ class COTWNotebookApp:
             self._refresh_after_journal_change()
 
     def _render_map(self):
+        self._lake_geometry = None
+        self._lake_legacy_visible = None
         c = self.map_canvas
         c.delete("all")
         cw = max(1, c.winfo_width())
@@ -2154,36 +2152,37 @@ class COTWNotebookApp:
             if self._detail_tiles.pending and self._detail_job is None:
                 self._detail_job = self.root.after(80, self._poll_detail_tiles)
 
-        # 1) 3-tier blue lake highlight: pale original (no spawn) -> medium azure (outer) -> deep navy (Main Lake)
-        if self._main_lake_mode:
-            tint = Image.new("RGBA", frame.size, (9, 22, 38, 125))
-            frame = Image.alpha_composite(frame, tint)
         if (self.layer_zones.get() or self._main_lake_mode) and sp:
-            is_drink = species_db.activity_at_hour(sp, self.current_hour) == "drink"
-            band = official_maps.get_drink_zone_overlay(
-                self.current_reserve,
-                sp.code,
-                sp.en_name,
-                is_drink_hour=is_drink,
-                allow_fetch=False,
-            )
-            if band is not None and not self._main_lake_mode:
-                band_scaled = map_detail.render_piece(band, self._map_draw_rect, visible, smooth=False)
-                frame = Image.alpha_composite(frame, band_scaled)
-            elif not self._main_lake_mode:
-                self._fetch_habitat_band_async(self.current_reserve, sp, "drink")
-
             strokes = self.marks.lake_brush_strokes(self.current_reserve.reserve_id, sp.code)
             if self._lake_brush_stroke is not None:
                 strokes.append(self._lake_brush_stroke)
             legacy = self._legacy_lake_mask(sp)
+            if legacy is not None:
+                self._lake_legacy_visible = map_detail.render_piece(
+                    legacy, self._map_draw_rect, visible, smooth=False
+                )
             if self._main_lake_mode or strokes or legacy is not None:
-                bodies = self._map_water_bodies()
-                if bodies is not None:
-                    water = bodies.overlay(strokes, editing=self._main_lake_mode, legacy=legacy)
+                self._lake_geometry = map_lakes.WaterBrush(frame, self._map_draw_rect, visible)
+
+            if self._main_lake_mode:
+                frame = Image.alpha_composite(frame, Image.new("RGBA", frame.size, (9, 22, 38, 125)))
+            else:
+                is_drink = species_db.activity_at_hour(sp, self.current_hour) == "drink"
+                band = official_maps.get_drink_zone_overlay(
+                    self.current_reserve, sp.code, sp.en_name, is_drink_hour=is_drink,
+                )
+                if band is not None:
                     frame = Image.alpha_composite(
-                        frame, map_detail.render_piece(water, self._map_draw_rect, visible, smooth=False)
+                        frame, map_detail.render_piece(band, self._map_draw_rect, visible, smooth=False)
                     )
+                else:
+                    self._fetch_habitat_band_async(self.current_reserve, sp, "drink")
+
+            if self._lake_geometry is not None:
+                overlay = self._lake_geometry.overlay(
+                    strokes, editing=self._main_lake_mode, legacy=self._lake_legacy_visible
+                )
+                frame = Image.alpha_composite(frame, overlay)
 
         # 2) Per-species dynamic relative hunting-pressure clouds
         if not self._main_lake_mode and self.layer_pressure.get() and sp and kills:
