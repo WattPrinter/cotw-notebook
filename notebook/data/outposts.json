@@ -1,0 +1,1840 @@
+{
+  "source": "https://mathartbang.com/deca/hp/map.html",
+  "dataset": "data/r<reserve>/pois.json, outpost only",
+  "coordinates": "game world X/Z, meters; fixed positions, availability or unlock state not verified",
+  "outposts": {
+    "0": [
+      [
+        -10085.24,
+        12570.1,
+        "Tichenau Outpost"
+      ],
+      [
+        -9833.61,
+        8240.7,
+        "Jonsdorf Outpost"
+      ],
+      [
+        -9737.0,
+        11304.8,
+        "Ernsdorf Outpost"
+      ],
+      [
+        -9112.72,
+        6020.47,
+        "Bohndorf Outpost"
+      ],
+      [
+        -8897.52,
+        9498.51,
+        "Spreeberg Western Outpost"
+      ],
+      [
+        -8021.91,
+        11483.75,
+        "Schonfeldt Outpost"
+      ],
+      [
+        -8011.05,
+        13124.78,
+        "Schonfeldt Western Outpost"
+      ],
+      [
+        -7286.2,
+        7335.31,
+        "Ritterstein Outpost"
+      ],
+      [
+        -7196.58,
+        9449.4,
+        "Spreeberg Outpost"
+      ],
+      [
+        -6906.88,
+        12947.73,
+        "Schonfeldt Eastern Outpost"
+      ],
+      [
+        -6742.65,
+        5642.86,
+        "Müllerwald Western Outpost"
+      ],
+      [
+        -5833.04,
+        11167.34,
+        "Rathenfeldt Northern Outpost"
+      ],
+      [
+        -5737.08,
+        7266.0,
+        "Ritterstein Lake Outpost"
+      ],
+      [
+        -5283.65,
+        6001.93,
+        "Müllerwald Outpost"
+      ],
+      [
+        -5153.2,
+        9052.25,
+        "Petershain Outpost"
+      ],
+      [
+        -4636.7,
+        12596.16,
+        "Rathenfeldt Outpost"
+      ],
+      [
+        -4463.09,
+        10971.44,
+        "Hirschdorf River Outpost"
+      ],
+      [
+        16000.53,
+        290.11,
+        "Undiscovered point of interest"
+      ]
+    ],
+    "1": [
+      [
+        6004.88,
+        10737.65,
+        "Roonachee Western Outpost"
+      ],
+      [
+        6666.63,
+        6600.87,
+        "Willipeg Southern Outpost"
+      ],
+      [
+        6722.71,
+        5208.86,
+        "Willipeg Outpost"
+      ],
+      [
+        7393.2,
+        7962.08,
+        "Mount Kraken Outpost"
+      ],
+      [
+        7416.8,
+        10160.9,
+        "Roonachee Outpost"
+      ],
+      [
+        8689.07,
+        9039.83,
+        "Balmont Northern Outpost"
+      ],
+      [
+        8867.02,
+        4421.94,
+        "Chopeeka Outpost"
+      ],
+      [
+        8874.48,
+        6168.9,
+        "High Lake Outpost"
+      ],
+      [
+        9270.8,
+        7636.43,
+        "Highlake Southern Outpost"
+      ],
+      [
+        9557.1,
+        10759.87,
+        "Balmont Railroad Outpost"
+      ],
+      [
+        9919.23,
+        10264.73,
+        "Balmont Outpost"
+      ],
+      [
+        10810.92,
+        8337.03,
+        "Cheelah Outpost"
+      ],
+      [
+        10956.35,
+        5643.0,
+        "Calburn Outpost"
+      ],
+      [
+        11228.53,
+        10107.86,
+        "Mount Leviathan Outpost"
+      ],
+      [
+        11629.45,
+        7719.43,
+        "Norden Outpost"
+      ],
+      [
+        12400.92,
+        9051.16,
+        "Cheelah Southern Outpost"
+      ],
+      [
+        12650.68,
+        4185.81,
+        "Norden Northern Outpost"
+      ],
+      [
+        12815.4,
+        7067.66,
+        "Norden Eastern Outpost"
+      ]
+    ],
+    "2": [
+      [
+        -11576.8,
+        -6323.32,
+        "P'yanaya Taiga Western Outpost"
+      ],
+      [
+        -11518.57,
+        -8508.93,
+        "Ledyanoy Bay Western Outpost"
+      ],
+      [
+        -10343.41,
+        -7578.95,
+        "Ledyanoy Bay Southern Outpost"
+      ],
+      [
+        -10137.15,
+        -6109.93,
+        "P'yanaya Taiga Central Outpost"
+      ],
+      [
+        -9823.95,
+        -9029.22,
+        "Ledyanoy Bay Eastern Outpost"
+      ],
+      [
+        -9705.33,
+        -10895.74,
+        "Zverolova Hill Western Outpost"
+      ],
+      [
+        -8595.94,
+        -7202.47,
+        "P'yanaya Taiga Northern Outpost"
+      ],
+      [
+        -8566.57,
+        -5168.98,
+        "P'yanaya Taiga Southern Outpost"
+      ],
+      [
+        -8564.09,
+        -10297.68,
+        "Zverolova Hill Eastern Outpost"
+      ],
+      [
+        -7441.41,
+        -8445.22,
+        "Besplodnoye Plateau Northern Outpost"
+      ],
+      [
+        -6689.17,
+        -5990.4,
+        "Besplodnoye Plateau Western Outpost"
+      ],
+      [
+        -6686.58,
+        -9958.78,
+        "Vetrenyye Plains Western Outpost"
+      ],
+      [
+        -5332.39,
+        -8875.49,
+        "Vetrenyye Plains Southern Outpost"
+      ],
+      [
+        -5124.03,
+        -7029.4,
+        "Besplodnoye Plateau Eastern Outpost"
+      ],
+      [
+        -4954.93,
+        -10916.7,
+        "Vetrenyye Plains Northern Outpost"
+      ],
+      [
+        -4723.57,
+        -5763.79,
+        "Besplodnoye Plateau Southern Outpost"
+      ]
+    ],
+    "3": [
+      [
+        4690.54,
+        -8128.03,
+        "Mbali's Place"
+      ],
+      [
+        5673.42,
+        -7402.02,
+        "Xikarhi Outpost"
+      ],
+      [
+        5885.26,
+        -11145.29,
+        "Nambu Tlhelo"
+      ],
+      [
+        6104.02,
+        -6017.29,
+        "Dari Dari Hollow"
+      ],
+      [
+        6198.25,
+        -9836.36,
+        "Henhla Ndhawu"
+      ],
+      [
+        7231.65,
+        -6045.09,
+        "Ndzhuti Hollow"
+      ],
+      [
+        8189.22,
+        -10277.92,
+        "Kule Rila"
+      ],
+      [
+        8532.65,
+        -7685.23,
+        "Sungula Place"
+      ],
+      [
+        8599.52,
+        -8655.0,
+        "Rhilaza Byanyi"
+      ],
+      [
+        8734.97,
+        -5787.26,
+        "Xibodlo Ehenhla"
+      ],
+      [
+        8753.22,
+        -11652.05,
+        "Xikwembu Yimelo"
+      ],
+      [
+        9998.08,
+        -5575.62,
+        "Oma Vona"
+      ],
+      [
+        10037.46,
+        -8053.84,
+        "Ximixweni Yimelo"
+      ],
+      [
+        10100.05,
+        -11332.12,
+        "Nsuku Nyeleti"
+      ],
+      [
+        11061.75,
+        -9248.31,
+        "Navelela Mpfula"
+      ],
+      [
+        11304.42,
+        -10875.12,
+        "Fisherman's Outpost"
+      ],
+      [
+        11319.83,
+        -5767.42,
+        "Xipembele Rila"
+      ],
+      [
+        11902.75,
+        -7240.13,
+        "Khensani N'wana"
+      ]
+    ],
+    "4": [
+      [
+        -10505.25,
+        5000.42,
+        "Casita de Cornaro"
+      ],
+      [
+        -10395.77,
+        9779.24,
+        "Casita de Cordoba"
+      ],
+      [
+        -10309.17,
+        7136.38,
+        "Casita de Cordoba"
+      ],
+      [
+        -9325.0,
+        10633.09,
+        "Casita de Mendoza"
+      ],
+      [
+        -8362.41,
+        7819.36,
+        "Casita de Martita"
+      ],
+      [
+        -8333.37,
+        5367.5,
+        "Casita de Bíró"
+      ],
+      [
+        -7432.82,
+        6653.99,
+        "Casita de Sabina"
+      ],
+      [
+        -7157.9,
+        4674.51,
+        "Casita de Bariloche"
+      ],
+      [
+        -6561.33,
+        10432.01,
+        "Casita de La Negra"
+      ],
+      [
+        -6129.75,
+        8224.68,
+        "Casita de Ushuaia"
+      ],
+      [
+        -5534.14,
+        6909.74,
+        "Casita de Cristal"
+      ],
+      [
+        -5294.39,
+        5109.88,
+        "Casita del Papa Francisco"
+      ],
+      [
+        -4746.15,
+        9695.21,
+        "Casita de Pappo"
+      ]
+    ],
+    "6": [
+      [
+        -11662.1,
+        -10999.57,
+        "Basri Memorial Outpost"
+      ],
+      [
+        -11469.94,
+        -9593.16,
+        "Wolfhead Lake"
+      ],
+      [
+        -11161.99,
+        -7098.19,
+        "Copperbowl Lake"
+      ],
+      [
+        -10017.94,
+        -8408.14,
+        "Timbergold Trailhead"
+      ],
+      [
+        -9651.87,
+        -10117.12,
+        "Trapper's Peak"
+      ],
+      [
+        -8341.74,
+        -6639.33,
+        "Riverbend Rest"
+      ],
+      [
+        -8312.9,
+        -8646.78,
+        "Coppertop Hill"
+      ],
+      [
+        -7899.8,
+        -11717.69,
+        "Prospector's Overlook"
+      ],
+      [
+        -7076.82,
+        -10485.51,
+        "Woodsman's Respite"
+      ],
+      [
+        -6950.07,
+        -8534.03,
+        "Crimson Ridge"
+      ],
+      [
+        -6822.89,
+        -6567.38,
+        "Fisherman's Ford"
+      ],
+      [
+        -6065.29,
+        -9778.23,
+        "Loggers Point"
+      ],
+      [
+        -6041.61,
+        -9279.07,
+        "Murphy's Landing"
+      ],
+      [
+        -5588.41,
+        -11398.47,
+        "Frontier Vista"
+      ],
+      [
+        -5560.87,
+        -7478.43,
+        "Pioneer Crossing"
+      ],
+      [
+        -5495.15,
+        -5964.52,
+        "Calmwater Cabin"
+      ],
+      [
+        -4867.41,
+        -9650.45,
+        "Hunter's Den"
+      ]
+    ],
+    "8": [
+      [
+        -12120.98,
+        9724.67,
+        "Mirador del lago"
+      ],
+      [
+        -11497.84,
+        10284.83,
+        "Cresta Del Granjero"
+      ],
+      [
+        -11432.69,
+        7223.27,
+        "Cabaña Del Pintor"
+      ],
+      [
+        -11241.92,
+        5570.41,
+        "Granja Alta Arboleda"
+      ],
+      [
+        -11047.32,
+        4377.7,
+        "Cabaña de la lavanda"
+      ],
+      [
+        -10580.18,
+        10970.74,
+        "Casa del noble"
+      ],
+      [
+        -10345.8,
+        6091.11,
+        "Casa Alfonso"
+      ],
+      [
+        -9986.72,
+        7616.92,
+        "Cabaña de la rivera"
+      ],
+      [
+        -9629.83,
+        11012.72,
+        "Retiro de Isidoro"
+      ],
+      [
+        -9612.56,
+        9187.48,
+        "Granja Lago"
+      ],
+      [
+        -9462.92,
+        9833.38,
+        "Valle Del Cazador"
+      ],
+      [
+        -9238.36,
+        5785.12,
+        "Fuerte De Pascal"
+      ],
+      [
+        -8625.38,
+        11453.58,
+        "Cresta De La Colina"
+      ],
+      [
+        -8207.05,
+        7280.88,
+        "Cabaña de la dama"
+      ],
+      [
+        -7806.94,
+        5247.73,
+        "Logia De La Reina"
+      ],
+      [
+        -7434.68,
+        9180.85,
+        "Vista Del Santo"
+      ],
+      [
+        -7324.85,
+        8192.3,
+        "El Descanso Del Santo"
+      ],
+      [
+        -7015.04,
+        12196.62,
+        "Establo Del Soldado"
+      ],
+      [
+        -6167.11,
+        12334.85,
+        "Casa Del Rey"
+      ],
+      [
+        -6045.46,
+        8105.39,
+        "Balconada De Víctor"
+      ],
+      [
+        -5938.74,
+        5286.42,
+        "Granja Sanchez"
+      ],
+      [
+        -5107.69,
+        10897.98,
+        "Cresta Ribereña"
+      ],
+      [
+        -4651.5,
+        8552.33,
+        "Escondite Del Leñador"
+      ],
+      [
+        -4475.58,
+        10930.76,
+        "Cresta Ribereña"
+      ]
+    ],
+    "9": [
+      [
+        -8272.11,
+        -7009.59,
+        "Utah Outpost"
+      ],
+      [
+        -7977.23,
+        -11333.5,
+        "Sneffels Outpost"
+      ],
+      [
+        -7839.34,
+        -8867.23,
+        "San Juan Outpost"
+      ],
+      [
+        -7344.71,
+        -10419.36,
+        "Climber Outpost"
+      ],
+      [
+        -6842.71,
+        -12491.25,
+        "Mountain Lion Outpost"
+      ],
+      [
+        -6393.16,
+        -7386.74,
+        "Mule Deer Outpost"
+      ],
+      [
+        -6075.1,
+        -10003.7,
+        "Uncompahgre Outpost"
+      ],
+      [
+        -6027.94,
+        -8395.15,
+        "Colorado Outpost"
+      ],
+      [
+        -5847.67,
+        -13088.56,
+        "Bighorn Sheep Outpost"
+      ],
+      [
+        -5174.16,
+        -11332.45,
+        "Uintah Outpost"
+      ],
+      [
+        -4540.95,
+        -8897.32,
+        "Silver Outpost"
+      ],
+      [
+        -4106.43,
+        -6663.38,
+        "Black Bear Outpost"
+      ],
+      [
+        -3722.82,
+        -9611.56,
+        "Ouray Outpost"
+      ],
+      [
+        -3631.18,
+        -10756.98,
+        "Hunter Outpost"
+      ],
+      [
+        -2999.33,
+        -12757.85,
+        "Mountain Goat Outpost"
+      ],
+      [
+        -2185.74,
+        -7137.38,
+        "Chipeta Outpost"
+      ],
+      [
+        -1872.26,
+        -9283.14,
+        "Rocky Mountain Elk Outpost"
+      ],
+      [
+        -1355.43,
+        -11300.73,
+        "Tabeguache Outpost"
+      ],
+      [
+        -1107.7,
+        -5618.03,
+        "Pronghorn Outpost"
+      ],
+      [
+        -1089.93,
+        -7478.52,
+        "Plains Bison Outpost"
+      ],
+      [
+        -649.34,
+        -8552.46,
+        "Wild Turkey Outpost"
+      ]
+    ],
+    "10": [
+      [
+        4471.14,
+        9062.08,
+        "Tīeke Hut"
+      ],
+      [
+        4598.19,
+        9910.39,
+        "Riroriro Hut"
+      ],
+      [
+        4718.42,
+        10939.32,
+        "Kakaruwai Hut"
+      ],
+      [
+        4852.5,
+        7552.65,
+        "Ngirungiru Hut"
+      ],
+      [
+        5300.39,
+        8114.8,
+        "Kākā Hut"
+      ],
+      [
+        5750.19,
+        9159.96,
+        "Koekoeā Hut"
+      ],
+      [
+        6433.68,
+        7198.89,
+        "Tauhou Hut"
+      ],
+      [
+        6481.79,
+        10338.69,
+        "Pīwakawaka Hut"
+      ],
+      [
+        7859.1,
+        8387.29,
+        "Kea Hut"
+      ],
+      [
+        8644.88,
+        11496.67,
+        "Akiaki Hut"
+      ],
+      [
+        9231.54,
+        9696.11,
+        "Kōkako Hut"
+      ],
+      [
+        9292.86,
+        8832.64,
+        "Ruru Hut"
+      ],
+      [
+        9328.62,
+        6772.19,
+        "Kiwi Hut"
+      ],
+      [
+        9527.42,
+        10671.88,
+        "Kārearea Hut"
+      ],
+      [
+        9616.47,
+        11916.1,
+        "Mōhua Hut"
+      ],
+      [
+        10362.02,
+        10712.42,
+        "Kākāriki Hut"
+      ],
+      [
+        10519.91,
+        8440.6,
+        "Tūī Hut"
+      ],
+      [
+        10749.66,
+        11234.77,
+        "Korimako Hut"
+      ],
+      [
+        11196.26,
+        10550.64,
+        "Tītitipounamu Hut"
+      ],
+      [
+        12503.48,
+        9704.98,
+        "Weka Hut"
+      ]
+    ],
+    "11": [
+      [
+        -11421.98,
+        6704.89,
+        "Casa de los García"
+      ],
+      [
+        -11395.82,
+        5034.86,
+        "Casa de los Martínez"
+      ],
+      [
+        -10938.45,
+        9117.09,
+        "Casa de los Flores"
+      ],
+      [
+        -10900.07,
+        10462.44,
+        "Casa de los Ortega"
+      ],
+      [
+        -10340.7,
+        7985.95,
+        "Casa de los López"
+      ],
+      [
+        -10203.63,
+        9254.36,
+        "Casa de los Vasquez"
+      ],
+      [
+        -9912.93,
+        10821.29,
+        "Casa de los Juárez"
+      ],
+      [
+        -9857.96,
+        7232.43,
+        "Casa de los Gutiérrez"
+      ],
+      [
+        -9806.3,
+        11883.63,
+        "Casa de los Velásquez"
+      ],
+      [
+        -9711.82,
+        4847.34,
+        "Casa de los Pérez"
+      ],
+      [
+        -9207.13,
+        10056.55,
+        "Casa de los Zárate"
+      ],
+      [
+        -8884.76,
+        5961.16,
+        "Casa de los Ruiz"
+      ],
+      [
+        -8780.76,
+        6782.94,
+        "Casa de los Domínguez"
+      ],
+      [
+        -8777.14,
+        8335.55,
+        "La Casa Grande"
+      ],
+      [
+        -8025.12,
+        9141.64,
+        "Casa de los Castro"
+      ],
+      [
+        -7610.11,
+        6351.69,
+        "Casa de los Gil"
+      ],
+      [
+        -7588.15,
+        11883.44,
+        "Casa de los Torres"
+      ],
+      [
+        -7170.58,
+        9838.71,
+        "Casa de los Valenzuela"
+      ],
+      [
+        -7046.25,
+        7847.45,
+        "Casa de los Moreno"
+      ],
+      [
+        -5543.16,
+        12296.03,
+        "Casa de los Reyes"
+      ],
+      [
+        -4269.14,
+        11017.53,
+        "Casa de los González"
+      ],
+      [
+        16233.61,
+        118.74,
+        "Mōhua Hut"
+      ]
+    ],
+    "12": [
+      [
+        5038.3,
+        7634.21,
+        "McCullogh Farms Mobile Home"
+      ],
+      [
+        5143.51,
+        9159.75,
+        "Old Lumberyard Mobile Home"
+      ],
+      [
+        5438.15,
+        6004.42,
+        "Devil's Fork Mobile Home"
+      ],
+      [
+        6280.72,
+        9543.32,
+        "Jonesville Lodge"
+      ],
+      [
+        6299.16,
+        4612.1,
+        "Murky Pier Lodge"
+      ],
+      [
+        6569.07,
+        11567.91,
+        "Great River Lodge"
+      ],
+      [
+        6822.8,
+        8411.9,
+        "Horseshoe Bend Mobile Home"
+      ],
+      [
+        7010.65,
+        10259.7,
+        "Jonesville South Mobile Home"
+      ],
+      [
+        7270.52,
+        6096.69,
+        "Ponola West Mobile Home"
+      ],
+      [
+        7748.6,
+        9349.57,
+        "Tupelo Flats Mobile Home"
+      ],
+      [
+        7864.41,
+        11134.37,
+        "Travelers' Bunks South"
+      ],
+      [
+        8047.24,
+        7198.85,
+        "Bingham Farms Mobile Home"
+      ],
+      [
+        8065.76,
+        5524.49,
+        "Travelers' Bunks North"
+      ],
+      [
+        8391.33,
+        8643.33,
+        "Whitfield Mobile Home"
+      ],
+      [
+        8494.45,
+        8184.45,
+        "Bingham Bayou Lodge"
+      ],
+      [
+        8572.62,
+        9694.93,
+        "Travelers' Bunks Central"
+      ],
+      [
+        8594.98,
+        6229.17,
+        "Ponola East Mobile Home"
+      ],
+      [
+        9306.69,
+        9143.23,
+        "Foothills Lodge"
+      ],
+      [
+        9653.44,
+        10807.24,
+        "Pilgrim's Point Lodge"
+      ],
+      [
+        9907.06,
+        7074.5,
+        "Travelers' Bunks East"
+      ],
+      [
+        10011.28,
+        5395.19,
+        "Travelers' Bunks Northeast"
+      ]
+    ],
+    "13": [
+      [
+        -10905.97,
+        8443.88,
+        "Kielo Laavu"
+      ],
+      [
+        -10530.38,
+        11212.27,
+        "Honkasen Talo"
+      ],
+      [
+        -10333.49,
+        5662.81,
+        "Niinukan Mökki"
+      ],
+      [
+        -10291.9,
+        7391.66,
+        "Rauhala Mökki"
+      ],
+      [
+        -9217.44,
+        9697.42,
+        "Graniitti Laavu"
+      ],
+      [
+        -8652.7,
+        5595.29,
+        "Meikäläisen Mökki"
+      ],
+      [
+        -8610.41,
+        11445.58,
+        "Mielikin Talo"
+      ],
+      [
+        -7810.26,
+        12368.94,
+        "Vellamon Talo"
+      ],
+      [
+        -7725.72,
+        7663.72,
+        "Karhu Laavu"
+      ],
+      [
+        -7372.58,
+        8897.36,
+        "Revontuli Leiri"
+      ],
+      [
+        -6874.73,
+        6780.27,
+        "Teikäläisen Mökki"
+      ],
+      [
+        -6431.07,
+        5306.11,
+        "Tontun Mökki"
+      ],
+      [
+        -6244.04,
+        9742.13,
+        "Koivu Laavu"
+      ],
+      [
+        -5870.8,
+        12543.8,
+        "Lintukoto Talo"
+      ],
+      [
+        -5800.32,
+        11267.97,
+        "Nokelaisen Talo"
+      ],
+      [
+        -5568.67,
+        7742.45,
+        "Ahven Laavu"
+      ],
+      [
+        -5073.45,
+        8974.71,
+        "Joutsen Laavu"
+      ],
+      [
+        -4841.2,
+        5913.47,
+        "Onnela Mökki"
+      ],
+      [
+        -4395.56,
+        10334.92,
+        "Nyyrikin Talo"
+      ],
+      [
+        15571.27,
+        -15533.71,
+        "Meikäläisen Mökki"
+      ],
+      [
+        15589.41,
+        -15522.63,
+        "Meikäläisen Mökki"
+      ],
+      [
+        16000.53,
+        289.27,
+        "Meikäläisen Mökki"
+      ],
+      [
+        16237.08,
+        35.86,
+        "Meikäläisen Mökki"
+      ]
+    ],
+    "14": [
+      [
+        4904.12,
+        3889.12,
+        "Coös Lodge"
+      ],
+      [
+        5391.5,
+        7225.82,
+        "Wabanaki River Lodge"
+      ],
+      [
+        5398.35,
+        10192.64,
+        "Twin Brook Cabin"
+      ],
+      [
+        5436.71,
+        9170.6,
+        "Umbagog Pond Lodge"
+      ],
+      [
+        5880.79,
+        5674.66,
+        "Crawford Hut"
+      ],
+      [
+        6701.11,
+        9920.2,
+        "Little Dipper Cabin"
+      ],
+      [
+        7146.16,
+        3604.96,
+        "Forgotten Pond Cabin"
+      ],
+      [
+        7280.95,
+        7089.82,
+        "Retz Notch Hut"
+      ],
+      [
+        7497.93,
+        5714.22,
+        "Red Leaves Cabin"
+      ],
+      [
+        7498.47,
+        8498.29,
+        "Hawthorne Range Hut"
+      ],
+      [
+        8022.88,
+        10610.26,
+        "Zealand Lodge"
+      ],
+      [
+        8789.47,
+        6462.34,
+        "High Pond Hut"
+      ],
+      [
+        8880.87,
+        7829.76,
+        "Cole Hill Cabin"
+      ],
+      [
+        8916.12,
+        4173.49,
+        "Willey Hut"
+      ],
+      [
+        9488.42,
+        5179.58,
+        "Holstein Cabin"
+      ],
+      [
+        9939.79,
+        9304.67,
+        "Lake Motier Lodge"
+      ],
+      [
+        10321.09,
+        7648.55,
+        "Sandler Hut"
+      ],
+      [
+        10535.79,
+        3535.85,
+        "Lonesome Refuge"
+      ],
+      [
+        10697.85,
+        6049.49,
+        "Deer's Eye Lake Lodge"
+      ],
+      [
+        11046.0,
+        10092.3,
+        "Towne Ridge Cabin"
+      ],
+      [
+        11058.5,
+        8785.82,
+        "New Madison Lodge"
+      ],
+      [
+        11943.6,
+        3990.53,
+        "Carpenter Hill Cabin"
+      ],
+      [
+        15668.94,
+        -15600.48,
+        "Coös Lodge"
+      ],
+      [
+        16240.61,
+        67.21,
+        "Coös Lodge"
+      ],
+      [
+        16255.05,
+        77.44,
+        "Coös Lodge"
+      ],
+      [
+        16289.96,
+        55.44,
+        "Coös Lodge"
+      ]
+    ],
+    "16": [
+      [
+        -11920.14,
+        -6141.85,
+        "Kanyana"
+      ],
+      [
+        -11588.12,
+        -11508.43,
+        "St. Macks Respite"
+      ],
+      [
+        -11124.59,
+        -9223.51,
+        "Buckley's Respite"
+      ],
+      [
+        -11001.13,
+        -10032.34,
+        "Zoe's Cottage"
+      ],
+      [
+        -10637.76,
+        -5669.38,
+        "Soph's Place"
+      ],
+      [
+        -9835.66,
+        -10758.71,
+        "Irongate Cabin"
+      ],
+      [
+        -9659.0,
+        -6412.78,
+        "Brindleton Pit Stop"
+      ],
+      [
+        -9423.3,
+        -9207.17,
+        "Pearl's Camper"
+      ],
+      [
+        -8771.5,
+        -4841.31,
+        "Kylie's Caravan"
+      ],
+      [
+        -8749.45,
+        -7703.76,
+        "Knife Point Retreat"
+      ],
+      [
+        -8156.62,
+        -11055.43,
+        "Archie's Camper"
+      ],
+      [
+        -8152.17,
+        -9026.01,
+        "Red Stone House"
+      ],
+      [
+        -8029.38,
+        -11692.73,
+        "Opal Point Sanctuary"
+      ],
+      [
+        -8027.45,
+        -5609.87,
+        "Gilgai House"
+      ],
+      [
+        -7876.47,
+        -10123.44,
+        "Bogey Hole Retreat"
+      ],
+      [
+        -7191.1,
+        -7877.04,
+        "Bambora Cottage"
+      ],
+      [
+        -6431.03,
+        -4883.35,
+        "Golden Wattle Respite"
+      ],
+      [
+        -5872.02,
+        -9291.73,
+        "Babe's Camper"
+      ],
+      [
+        -5668.69,
+        -10252.88,
+        "Mr Percival Perch"
+      ],
+      [
+        -5578.94,
+        -11369.37,
+        "Windibella Cabin"
+      ],
+      [
+        -5376.44,
+        -8160.08,
+        "Jakewood Cottage"
+      ],
+      [
+        -5240.96,
+        -6102.92,
+        "Meg's Retreat"
+      ]
+    ],
+    "17": [
+      [
+        -11462.61,
+        3375.53,
+        "Bhumichowk"
+      ],
+      [
+        -11390.82,
+        4768.97,
+        "Sheetal Gaun"
+      ],
+      [
+        -11013.12,
+        2575.12,
+        "Phumdi"
+      ],
+      [
+        -10924.22,
+        1281.35,
+        "Sano Gaun"
+      ],
+      [
+        -10635.37,
+        7414.35,
+        "Pauwa"
+      ],
+      [
+        -9166.53,
+        3512.66,
+        "Deurali"
+      ],
+      [
+        -9035.75,
+        5010.61,
+        "Badal Gaun"
+      ],
+      [
+        -8455.94,
+        467.29,
+        "Sherpa Gaun"
+      ],
+      [
+        -7832.37,
+        7663.54,
+        "Sakela"
+      ],
+      [
+        -7536.16,
+        5056.09,
+        "Lek Bhanjyan"
+      ],
+      [
+        -6874.48,
+        2580.82,
+        "Ghampus"
+      ],
+      [
+        -6135.57,
+        7754.02,
+        "Ramthali"
+      ],
+      [
+        -5479.76,
+        6621.03,
+        "Rai Basti"
+      ],
+      [
+        -5049.13,
+        5213.77,
+        "Bhanjyankot"
+      ],
+      [
+        -5022.06,
+        3795.61,
+        "Barahi"
+      ],
+      [
+        -4958.82,
+        1910.2,
+        "Namjung"
+      ]
+    ],
+    "18": [
+      [
+        6601.39,
+        -8791.89,
+        "HENKELPOTT"
+      ],
+      [
+        6941.97,
+        -6912.45,
+        "ROWDYSRUH"
+      ],
+      [
+        7220.67,
+        -8173.27,
+        "MARZIPANSHOLT"
+      ],
+      [
+        7375.43,
+        -9640.65,
+        "FIETES BLOCKHAUS"
+      ],
+      [
+        8382.18,
+        -6214.54,
+        "HENNENRUH"
+      ],
+      [
+        8671.81,
+        -8338.32,
+        "Salzwiesen-Hütte"
+      ],
+      [
+        8866.54,
+        -9571.53,
+        "PICKNICKHÜTTE"
+      ],
+      [
+        9022.07,
+        -7353.3,
+        "LABSKAUSPOTT"
+      ],
+      [
+        9531.9,
+        -8834.11,
+        "BLUBBERTUNKE"
+      ],
+      [
+        9735.64,
+        -6513.73,
+        "MORSCHENHERDEN"
+      ],
+      [
+        9905.82,
+        -8001.33,
+        "OSTERSCHWÄRMEN"
+      ]
+    ],
+    "19": [
+      [
+        6348.07,
+        6452.69,
+        "Face of Bannatyne"
+      ],
+      [
+        6374.83,
+        8060.76,
+        "Toplip Quiver"
+      ],
+      [
+        6518.75,
+        9657.73,
+        "Half-way House"
+      ],
+      [
+        7056.01,
+        4863.0,
+        "Annie's Crown"
+      ],
+      [
+        7275.4,
+        11147.22,
+        "Spoonside Rest"
+      ],
+      [
+        8869.57,
+        9233.2,
+        "Stardance Gathering"
+      ],
+      [
+        9049.04,
+        11850.53,
+        "Bootleger's Squat"
+      ],
+      [
+        9318.31,
+        7823.89,
+        "Amisk Lodge"
+      ],
+      [
+        9633.84,
+        5090.08,
+        "Younger Brother"
+      ],
+      [
+        9979.14,
+        5830.76,
+        "Oldest Sister"
+      ],
+      [
+        10800.79,
+        11712.67,
+        "Hideaway from Home"
+      ],
+      [
+        10963.66,
+        9908.93,
+        "Centreweave Shack"
+      ],
+      [
+        11144.49,
+        7952.67,
+        "Elsie's Smile"
+      ],
+      [
+        11696.82,
+        7184.52,
+        "Stonetoss Shack"
+      ],
+      [
+        12954.13,
+        11197.56,
+        "Sashtip Trail"
+      ],
+      [
+        13316.91,
+        5405.41,
+        "Maze Mouth"
+      ],
+      [
+        13522.63,
+        10126.98,
+        "Last Ride"
+      ]
+    ],
+    "20": [
+      [
+        4257.78,
+        -7103.11,
+        "Port Whisky"
+      ],
+      [
+        4728.71,
+        -8953.51,
+        "Achadh Mòr"
+      ],
+      [
+        5183.63,
+        -10050.45,
+        "JB Corrie"
+      ],
+      [
+        5579.71,
+        -4347.34,
+        "Janey's Rest"
+      ],
+      [
+        5679.6,
+        -11765.14,
+        "Graham Hill"
+      ],
+      [
+        5965.98,
+        -8460.65,
+        "Cuairt Ùraisg"
+      ],
+      [
+        6543.21,
+        -5668.73,
+        "Caisteal an Eilein"
+      ],
+      [
+        6563.27,
+        -7052.64,
+        "Sròn na Cluarain"
+      ],
+      [
+        7198.17,
+        -9850.09,
+        "McLachlan Edge"
+      ],
+      [
+        8606.2,
+        -9400.98,
+        "Vinnie's Smile"
+      ],
+      [
+        8781.87,
+        -4492.85,
+        "Sausage Supper"
+      ],
+      [
+        8903.86,
+        -11986.09,
+        "Gleann Cunnairt"
+      ],
+      [
+        8961.33,
+        -6821.89,
+        "Cù-sìth Cleft"
+      ],
+      [
+        10720.52,
+        -9143.66,
+        "Ceum Àrd"
+      ],
+      [
+        11012.3,
+        -7280.17,
+        "Milk Saucer"
+      ],
+      [
+        12065.46,
+        -10843.18,
+        "An Coire"
+      ],
+      [
+        12077.12,
+        -5277.4,
+        "Ceann Loch Reamhar"
+      ]
+    ],
+    "21": [
+      [
+        4908.87,
+        -10941.21,
+        "Refugio Cóndor"
+      ],
+      [
+        5101.87,
+        -8898.19,
+        "Refugio Puna"
+      ],
+      [
+        5539.37,
+        -5223.22,
+        "Piedra Alta"
+      ],
+      [
+        6117.61,
+        -8479.22,
+        "Puma Pass"
+      ],
+      [
+        6153.28,
+        -11784.86,
+        "Wayra Ridge"
+      ],
+      [
+        6911.55,
+        -9778.72,
+        "Chawpi Puesto"
+      ],
+      [
+        7283.25,
+        -4927.6,
+        "Río Sombrío"
+      ],
+      [
+        7737.58,
+        -7504.64,
+        "Sacha Claro"
+      ],
+      [
+        7799.29,
+        -10142.57,
+        "Oficina Quispe"
+      ],
+      [
+        8158.36,
+        -8576.28,
+        "Santuario Intisuyu"
+      ],
+      [
+        8527.19,
+        -4698.27,
+        "Monte Alto"
+      ],
+      [
+        8537.98,
+        -11548.59,
+        "Roca Grande"
+      ],
+      [
+        8847.94,
+        -6639.72,
+        "Rincón del Monte"
+      ],
+      [
+        9144.81,
+        -8147.44,
+        "Casa del Caimán"
+      ],
+      [
+        9224.96,
+        -9291.38,
+        "Puesto Perdido"
+      ],
+      [
+        11276.66,
+        -9485.22,
+        "Hunter’s Rest"
+      ],
+      [
+        11376.56,
+        -7156.7,
+        "La Orilla"
+      ],
+      [
+        11666.47,
+        -10894.24,
+        "Refugio Mayu"
+      ],
+      [
+        11816.61,
+        -6041.19,
+        "Casa Flores"
+      ]
+    ]
+  }
+}
