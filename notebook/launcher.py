@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from . import paths
+from . import fast_start as intro_overlay, paths
 from .process_mem import GameProcess
 
 APP_ID = "518790"
@@ -84,14 +84,14 @@ def verify_mount_fast_start(mount_dir: Path | None) -> tuple[bool, str]:
     return True, posix
 
 
-def build_launch_args(*, clear_nv: bool = True, fast_start: bool = True) -> tuple[list[str], list[str]]:
+def build_launch_args(*, clear_nv: bool = True, fast_start: bool = True, fast_start_dir: Path | None = None) -> tuple[list[str], list[str]]:
     """Build verified Apex Engine VFS arguments matching COTW's exact loader format:
     `--vfs-fs <posix_dir> ... --vfs-archive archives_win64` (NO `--`, NO `.`).
     """
     vfs_args: list[str] = []
     notes: list[str] = []
     if fast_start:
-        fs_dir = paths.find_mount_dir(FAST_START_MOUNT_NAME)
+        fs_dir = fast_start_dir or paths.find_mount_dir(FAST_START_MOUNT_NAME)
         ok, info = verify_mount_fast_start(fs_dir)
         if ok:
             vfs_args.extend(["--vfs-fs", info])
@@ -116,12 +116,28 @@ def launch_game(*, clear_nv: bool = True, fast_start: bool = True, custom_steam_
     if GameProcess.find_process():
         raise ValueError("游戏正在运行中。如需切换夜视去绿/跳过动画，请先退出游戏再由此启动。")
     steam = find_steam(custom_steam_exe)
+    fast_start_dir = paths.find_mount_dir(FAST_START_MOUNT_NAME) if fast_start else None
+    unavailable = None
+    if fast_start and fast_start_dir is None:
+        try:
+            fast_start_dir = paths.data_dir() / FAST_START_MOUNT_NAME
+            if not verify_mount_fast_start(fast_start_dir)[0]:
+                intro_overlay.prepare(steam, fast_start_dir)
+            ok, detail = verify_mount_fast_start(fast_start_dir)
+            if not ok:
+                raise ValueError(detail)
+        except (OSError, ValueError) as exc:
+            fast_start_dir = None
+            unavailable = str(exc)
     vfs_args, notes = build_launch_args(
         clear_nv=clear_nv and paths.find_mount_dir(CLEAR_NV_MOUNT_NAME) is not None,
-        fast_start=fast_start and paths.find_mount_dir(FAST_START_MOUNT_NAME) is not None,
+        fast_start=fast_start and fast_start_dir is not None,
+        fast_start_dir=fast_start_dir,
     )
     cmd = [str(steam), "-applaunch", APP_ID, *vfs_args]
     subprocess.Popen(cmd, cwd=str(steam.parent), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if unavailable:
+        return f"已通过 Steam 启动游戏。跳过动画未启用：{unavailable}"
     if notes:
         return f"已通过 Steam 启动游戏（零侵入加载：{' + '.join(notes)}）"
     return "已通过 Steam 原版启动游戏"
