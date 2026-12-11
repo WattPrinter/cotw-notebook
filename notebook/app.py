@@ -673,6 +673,7 @@ class COTWNotebookApp:
         self._map_pan_x = 0.0
         self._map_pan_y = 0.0
         self._map_drag_origin = None
+        self._map_click_job = None
         self._map_draw_rect = (0, 0, 1, 1)
         self._badge_tk = None
         self._medal_icons: dict[str, ImageTk.PhotoImage] = {}
@@ -946,12 +947,12 @@ class COTWNotebookApp:
             border_color="#8a6f28", padx=9, pady=2, font=("Microsoft YaHei UI", 8, "bold"),
         ).pack(side="left")
         _make_modern_button(
-            map_actions, "☠ 按M标死亡点", self._prompt_death_pin_hotkey,
+            map_actions, "☠ 标记死亡点", self._prompt_death_pin_hotkey,
             bg="#4a1620", fg="#ff9eb0", hover_bg="#6b1d2c", hover_fg="#ffd6de",
             border_color="#c43b54", padx=9, pady=2, font=("Microsoft YaHei UI", 8, "bold"),
         ).pack(side="left", padx=(8, 0))
 
-        self.coord_var = tk.StringVar(value="左键平移 · 滚轮缩放 · 悬停按M标死亡点 · 右键红刷")
+        self.coord_var = tk.StringVar(value="左键平移 · 滚轮缩放 · 双击标记死亡点")
         tk.Label(map_actions, textvariable=self.coord_var, bg=BG_HEADER, fg=TEXT_SUB, font=("Consolas", 9)).pack(side="right")
 
         self._hover_canvas_pos: tuple[float, float] | None = None
@@ -963,7 +964,7 @@ class COTWNotebookApp:
         self.map_canvas.bind("<Control-Button-1>", self._on_map_ctrl_click)
         self.map_canvas.bind("<B1-Motion>", self._on_map_drag_move)
         self.map_canvas.bind("<ButtonRelease-1>", self._on_map_drag_end)
-        self.map_canvas.bind("<Double-Button-1>", self._on_map_reset)
+        self.map_canvas.bind("<Double-Button-1>", self._on_map_double_click)
         self.map_canvas.bind("<Motion>", self._on_map_hover)
         self.map_canvas.bind("<Leave>", lambda _e: setattr(self, "_hover_canvas_pos", None))
         self.map_canvas.bind("<ButtonPress-3>", self._on_map_right_press)
@@ -1012,7 +1013,6 @@ class COTWNotebookApp:
 
         _make_modern_button(bar, "清空云层", self._clear_species_kills, bg=BG_CARD, fg=TEXT_SUB, padx=6, pady=2, font=("Microsoft YaHei UI", 8)).pack(side="right", padx=(3, 0))
         _make_modern_button(bar, "清死亡点", self._clear_death_pins, bg=BG_CARD, fg="#ff9eb0", padx=6, pady=2, font=("Microsoft YaHei UI", 8)).pack(side="right", padx=(3, 0))
-        _make_modern_button(bar, "清空红标", self._clear_species_marks, bg=BG_CARD, fg="#ff6b63", padx=6, pady=2, font=("Microsoft YaHei UI", 8)).pack(side="right", padx=(3, 0))
         self.eraser_btn = tk.Button(
             bar, text="🧹 橡皮擦: 关", command=self._toggle_eraser,
             bg=BG_CARD, fg="#ff7870", activebackground="#3a2c18", activeforeground="#ffffff",
@@ -1022,7 +1022,7 @@ class COTWNotebookApp:
         )
         self.eraser_btn.pack(side="right", padx=(3, 3))
         self.main_lake_btn = tk.Button(
-            bar, text="★ 主湖区: 关", command=self._toggle_main_lake_mode,
+            bar, text="★ 设置主湖", command=self._toggle_main_lake_mode,
             bg=BG_CARD, fg="#6eb0ff", activebackground="#1d2f52", activeforeground="#ffffff",
             relief="flat", bd=0, padx=8, pady=2, cursor="hand2",
             highlightbackground="#2b5599", highlightthickness=1,
@@ -1557,10 +1557,6 @@ class COTWNotebookApp:
             self._render_map()
 
     def _on_map_drag_start(self, event):
-        if self._main_lake_mode:
-            if self._try_toggle_main_lake_at(event.x, event.y):
-                self._map_drag_origin = None
-                return
         self._map_drag_origin = (event.x, event.y, self._map_pan_x, self._map_pan_y)
 
     def _on_map_ctrl_click(self, event):
@@ -1584,21 +1580,38 @@ class COTWNotebookApp:
         if not origin or self._main_lake_mode:
             return
         sx, sy, _px, _py = origin
-        if (event.x - sx) ** 2 + (event.y - sy) ** 2 <= 25:
-            idx = self._find_death_pin_at(event.x, event.y)
-            if idx >= 0:
-                self._show_death_pin_menu(event, idx)
-                return
-            points = self._drink_points_at(event.x, event.y)
-            if points:
-                self._show_drink_details(points)
+        if (event.x - sx) ** 2 + (event.y - sy) ** 2 > 25:
+            return
+        if self._find_death_pin_at(event.x, event.y) < 0 and not self._drink_points_at(event.x, event.y):
+            return
+        self._cancel_map_click()
+        delay = ctypes.windll.user32.GetDoubleClickTime() + 30
+        context = (self.current_reserve, self.current_species)
+        self._map_click_job = self.root.after(delay, self._show_map_click_details, event, context)
 
-    def _on_map_reset(self, _event=None):
+    def _show_map_click_details(self, event, context):
+        self._map_click_job = None
+        if self._main_lake_mode or context != (self.current_reserve, self.current_species):
+            return
+        idx = self._find_death_pin_at(event.x, event.y)
+        if idx >= 0:
+            self._show_death_pin_menu(event, idx)
+            return
+        points = self._drink_points_at(event.x, event.y)
+        if points:
+            self._show_drink_details(points)
+
+    def _cancel_map_click(self):
+        if self._map_click_job is not None:
+            self.root.after_cancel(self._map_click_job)
+            self._map_click_job = None
+
+    def _on_map_double_click(self, event):
+        self._cancel_map_click()
         self._map_drag_origin = None
-        self._map_zoom = 1.0
-        self._map_pan_x = 0.0
-        self._map_pan_y = 0.0
-        self._render_map()
+        position = self._canvas_to_world(event.x, event.y)
+        if position is not None:
+            self._record_death_pin_at_world(*position)
         return "break"
 
     def _canvas_to_norm(self, cx: float, cy: float) -> tuple[float, float] | None:
@@ -1630,16 +1643,17 @@ class COTWNotebookApp:
                 )
                 self.map_canvas.delete("eraser_ring")
             self.main_lake_btn.configure(
-                text="★ 主湖区: 开", bg="#16327a", fg="#dcebff", highlightbackground="#5c9aff"
+                text="✓ 完成主湖设置", bg="#16327a", fg="#dcebff", highlightbackground="#5c9aff"
             )
             self.map_canvas.configure(cursor="hand2")
-            self.set_toast("★ 主湖区标记已开启 — 点击任意中蓝刷怪湖泊即可切换为深蓝「主湖区」（也可随时 Ctrl+左键快捷切换）")
+            self.set_toast("按右键设定主湖 · 金色为已设定，青色为未设定")
         else:
             self.main_lake_btn.configure(
-                text="★ 主湖区: 关", bg=BG_CARD, fg="#6eb0ff", highlightbackground="#2b5599"
+                text="★ 设置主湖", bg=BG_CARD, fg="#6eb0ff", highlightbackground="#2b5599"
             )
             self.map_canvas.configure(cursor="crosshair")
-            self.set_toast("已退出主湖区标记模式")
+            self.set_toast("已完成主湖设置")
+        self._render_map()
 
     def _try_toggle_main_lake_at(self, cx: float, cy: float) -> bool:
         sp = self.current_species
@@ -1653,11 +1667,11 @@ class COTWNotebookApp:
         )
         if not lake_id:
             if self._main_lake_mode:
-                self.set_toast("此处没有当前物种的饮水湖泊槽位（仅中蓝/深蓝湖泊可设为主湖区）")
+                self.set_toast("此处没有当前物种可设为主湖的饮水湖泊")
             return False
         now_main = self.marks.toggle_main_lake(self.current_reserve.reserve_id, sp.code, lake_id)
         cnt = len(self.marks.get_main_lakes(self.current_reserve.reserve_id, sp.code))
-        state_txt = "已设为【主湖区（深蓝）】" if now_main else "已还原为【外围湖区（中蓝）】"
+        state_txt = "已设为主湖" if now_main else "已取消主湖设置"
         self.set_toast(f"★ {sp.zh_name}：{state_txt} · 当前已标记 {cnt} 个主湖区")
         self._render_map()
         return True
@@ -1666,10 +1680,7 @@ class COTWNotebookApp:
         self._eraser_mode = not self._eraser_mode
         if self._eraser_mode:
             if self._main_lake_mode:
-                self._main_lake_mode = False
-                self.main_lake_btn.configure(
-                    text="★ 主湖区: 关", bg=BG_CARD, fg="#6eb0ff", highlightbackground="#2b5599"
-                )
+                self._toggle_main_lake_mode()
             self.eraser_btn.configure(
                 text="🧹 橡皮擦: 开", bg="#5c2420", fg="#ffd0c7", highlightbackground="#e06658"
             )
@@ -1681,21 +1692,7 @@ class COTWNotebookApp:
             )
             self.map_canvas.configure(cursor="crosshair")
             self.map_canvas.delete("eraser_ring")
-            self.set_toast("🖌 红刷模式 — 在地图上按住鼠标右键拖动即可拉出红色矩形色带标记兽群")
-
-    def _clear_species_marks(self):
-        if not self.current_species:
-            return
-        strokes = self.marks.get_strokes(self.current_reserve.reserve_id, self.current_species.code)
-        if not strokes:
-            return
-        if messagebox.askyesno(
-            "清空红色标记",
-            f"确定清空【{self.current_species.zh_name}】在【{self.current_reserve.zh_name}】的所有红色刷子标记？",
-            parent=self.root,
-        ):
-            self.marks.clear_species(self.current_reserve.reserve_id, self.current_species.code)
-            self._draw_custom_marks()
+            self.set_toast("右键拖动绘制黄色虚线")
 
     def _clear_draft_strokes(self):
         if not self.current_species:
@@ -1724,7 +1721,7 @@ class COTWNotebookApp:
         self._draw_draft_strokes()
 
     def _prompt_death_pin_hotkey(self):
-        self.set_toast("☠ 将鼠标指针移到地图目标位置，直接按 M 键即可标记死亡点（左键点击标记可清除）")
+        self.set_toast("☠ 双击地图标记死亡点，也可将指针移到目标位置后按 M")
 
     def _record_death_pin_at_world(self, wx: float, wz: float):
         if not self.current_species:
@@ -1933,6 +1930,9 @@ class COTWNotebookApp:
                 )
 
     def _on_map_right_press(self, event):
+        if self._main_lake_mode:
+            self._try_toggle_main_lake_at(event.x, event.y)
+            return "break"
         if not self.current_species:
             return
         uv = self._canvas_to_norm(event.x, event.y)
@@ -1946,7 +1946,7 @@ class COTWNotebookApp:
         self._active_draft_canvas_pts = [event.x, event.y]
 
     def _on_map_right_drag(self, event):
-        if not self.current_species:
+        if self._main_lake_mode or not self.current_species:
             return
         uv = self._canvas_to_norm(event.x, event.y)
         if uv is None:
@@ -2015,11 +2015,11 @@ class COTWNotebookApp:
             if self._drawing_draft:
                 mode_tip = "正在画虚线 · 松开右键完成"
             elif self._main_lake_mode:
-                mode_tip = "左键点湖切换主湖区 · 双击居中"
+                mode_tip = "按右键设定主湖 · 金色已设定 · 青色未设定"
             elif self._eraser_mode:
-                mode_tip = "右键擦除红标 · 双击居中"
+                mode_tip = "右键擦除红标 · 双击标记死亡点"
             else:
-                mode_tip = "右键拖动绘制虚线 · 双击居中"
+                mode_tip = "右键拖动绘制虚线 · 双击标记死亡点"
             self.coord_var.set(f"X: {wpos[0]:.0f}   Z: {wpos[1]:.0f}   |   {mode_tip}")
 
     def _on_map_right_click(self, event):
@@ -2115,7 +2115,10 @@ class COTWNotebookApp:
                 self._detail_job = self.root.after(80, self._poll_detail_tiles)
 
         # 1) 3-tier blue lake highlight: pale original (no spawn) -> medium azure (outer) -> deep navy (Main Lake)
-        if self.layer_zones.get() and sp:
+        if self._main_lake_mode:
+            tint = Image.new("RGBA", frame.size, (9, 22, 38, 125))
+            frame = Image.alpha_composite(frame, tint)
+        if (self.layer_zones.get() or self._main_lake_mode) and sp:
             is_drink = species_db.activity_at_hour(sp, self.current_hour) == "drink"
             main_lakes = frozenset(self.marks.get_main_lakes(self.current_reserve.reserve_id, sp.code))
             band = official_maps.get_drink_zone_overlay(
@@ -2125,6 +2128,7 @@ class COTWNotebookApp:
                 is_drink_hour=is_drink,
                 allow_fetch=False,
                 main_lake_ids=main_lakes,
+                editing=self._main_lake_mode,
             )
             if band is not None:
                 band_scaled = map_detail.render_piece(band, self._map_draw_rect, visible, smooth=False)
@@ -2133,7 +2137,7 @@ class COTWNotebookApp:
                 self._fetch_habitat_band_async(self.current_reserve, sp, "drink")
 
         # 2) Per-species dynamic relative hunting-pressure clouds
-        if self.layer_pressure.get() and sp and kills:
+        if not self._main_lake_mode and self.layer_pressure.get() and sp and kills:
             cache_key = (self.current_reserve.reserve_id, sp.code, len(kills))
             if self._pressure_cache_key != cache_key:
                 self._pressure_overlay_img = hunt_journal.render_pressure_overlay(
@@ -2168,7 +2172,7 @@ class COTWNotebookApp:
                 if pt:
                     c.create_image(int(pt[0]), int(pt[1]), image=ico_tent)
 
-        if self.layer_pressure.get() and sp and kills:
+        if not self._main_lake_mode and self.layer_pressure.get() and sp and kills:
             for k in kills:
                 pt = self._world_to_canvas(k["x"], k["z"])
                 if pt:
@@ -2180,6 +2184,12 @@ class COTWNotebookApp:
         self._draw_death_pins()
         self._draw_drink_points()
         self._draw_player_pulse()
+        if self._main_lake_mode:
+            c.create_text(
+                cw // 2, 16, anchor="n", fill="#ffe39b",
+                text="主湖编辑中 · 按右键设定主湖 · 金色已设定 / 青色未设定",
+                font=("Microsoft YaHei UI", 11, "bold"),
+            )
 
     def _poll_detail_tiles(self):
         self._detail_job = None
@@ -2424,6 +2434,7 @@ class COTWNotebookApp:
         HarvestJournalModal(self)
 
     def _on_close(self):
+        self._cancel_map_click()
         self._closed = True
         if self._detail_job is not None:
             self.root.after_cancel(self._detail_job)

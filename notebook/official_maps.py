@@ -533,6 +533,7 @@ def get_drink_zone_overlay(
     is_drink_hour: bool = True,
     allow_fetch: bool = False,
     main_lake_ids: frozenset[str] = frozenset(),
+    editing: bool = False,
 ) -> Image.Image | None:
     """Return 3-tier blue lake overlay:
       - No drink slots: untouched original pale sky-blue lake
@@ -560,6 +561,9 @@ def get_drink_zone_overlay(
     main_a = 238 if is_drink_hour else 222
     rgba[main_mask] = (8, 24, 118, main_a)
 
+    if editing:
+        rgba[outer_mask] = (25, 176, 214, 222)
+        rgba[main_mask] = (255, 193, 42, 255)
     return Image.fromarray(rgba, mode="RGBA")
 
 
