@@ -519,7 +519,7 @@ class SettingsModal(tk.Toplevel):
         self.c_bino_var = tk.BooleanVar(value=bool(cfg.get("c_toggle_bino", True)))
 
         for var, text in (
-            (self.clear_nv_var, "去除夜视瞄准镜绿色滤镜（护眼 · 零侵入挂载）"),
+            (self.clear_nv_var, "去除夜视绿色滤镜（望远镜与瞄准镜）"),
             (self.fast_start_var, "跳过游戏开场动画与 Logo（零侵入挂载）"),
             (self.auto_tents_var, "每次启动自动读取存档中的帐篷位置"),
             (self.hotkey_var, "启用呼出 / 收起手账快捷键"),

@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from . import fast_start as intro_overlay, paths
+from . import fast_start as intro_overlay, paths, steam_resources
 from .process_mem import GameProcess
 
 APP_ID = "518790"
@@ -23,6 +23,8 @@ FAST_START_DIGESTS = {
 
 CLEAR_NV_MOUNT_NAME = "mount-clear-nv"
 CLEAR_NV_FILE = Path("environment/weather/night_vision.environc")
+CLEAR_NV_ARCHIVE_KEY = 0x4BAEEED1
+CLEAR_NV_ORIGINAL_SHA256 = "b6b83fe617c9d769153bd6123bed06b4e2183efeee5c0829b93b92197ec3d183"
 CLEAR_NV_SHA256 = "cd30db5ff4efbe31b0c446618c6cb1ab43419a5f119d256bf341d0559e0a0013"
 
 
@@ -84,7 +86,30 @@ def verify_mount_fast_start(mount_dir: Path | None) -> tuple[bool, str]:
     return True, posix
 
 
-def build_launch_args(*, clear_nv: bool = True, fast_start: bool = True, fast_start_dir: Path | None = None) -> tuple[list[str], list[str]]:
+def prepare_clear_nv(steam: Path, destination: Path) -> None:
+    original = steam_resources.read_assets(steam, {CLEAR_NV_ARCHIVE_KEY})[CLEAR_NV_ARCHIVE_KEY]
+    if hashlib.sha256(original).hexdigest() != CLEAR_NV_ORIGINAL_SHA256:
+        raise ValueError("当前游戏的夜视滤镜资源已变更，需要重新适配")
+    overlay = bytearray(original)
+    # Tint key and value taken from the game's white night-vision preset.
+    overlay[952:956] = bytes.fromhex("c877613e")
+    overlay[960:964] = bytes.fromhex("c4c3c941")
+    steam_resources.write_overlay(destination, {CLEAR_NV_FILE.as_posix(): bytes(overlay)})
+
+
+def _ensure_mount(steam, name, prepare, verify):
+    directory = paths.find_mount_dir(name)
+    if directory is None:
+        directory = paths.data_dir() / name
+        if not verify(directory)[0]:
+            prepare(steam, directory)
+    ok, reason = verify(directory)
+    if not ok:
+        raise ValueError(reason)
+    return directory
+
+
+def build_launch_args(*, clear_nv: bool = True, fast_start: bool = True, fast_start_dir: Path | None = None, clear_nv_dir: Path | None = None) -> tuple[list[str], list[str]]:
     """Build verified Apex Engine VFS arguments matching COTW's exact loader format:
     `--vfs-fs <posix_dir> ... --vfs-archive archives_win64` (NO `--`, NO `.`).
     """
@@ -99,7 +124,7 @@ def build_launch_args(*, clear_nv: bool = True, fast_start: bool = True, fast_st
         else:
             raise ValueError(info)
     if clear_nv:
-        nv_dir = paths.find_mount_dir(CLEAR_NV_MOUNT_NAME)
+        nv_dir = clear_nv_dir or paths.find_mount_dir(CLEAR_NV_MOUNT_NAME)
         ok, info = verify_mount_clear_nv(nv_dir)
         if ok:
             vfs_args.extend(["--vfs-fs", info])
@@ -116,28 +141,24 @@ def launch_game(*, clear_nv: bool = True, fast_start: bool = True, custom_steam_
     if GameProcess.find_process():
         raise ValueError("游戏正在运行中。如需切换夜视去绿/跳过动画，请先退出游戏再由此启动。")
     steam = find_steam(custom_steam_exe)
-    fast_start_dir = paths.find_mount_dir(FAST_START_MOUNT_NAME) if fast_start else None
-    unavailable = None
-    if fast_start and fast_start_dir is None:
-        try:
-            fast_start_dir = paths.data_dir() / FAST_START_MOUNT_NAME
-            if not verify_mount_fast_start(fast_start_dir)[0]:
-                intro_overlay.prepare(steam, fast_start_dir)
-            ok, detail = verify_mount_fast_start(fast_start_dir)
-            if not ok:
-                raise ValueError(detail)
-        except (OSError, ValueError) as exc:
-            fast_start_dir = None
-            unavailable = str(exc)
+    mount_args = {}
+    unavailable = []
+    for enabled, name, label, prepare, verify, option in (
+        (fast_start, FAST_START_MOUNT_NAME, "跳过动画", intro_overlay.prepare, verify_mount_fast_start, "fast_start_dir"),
+        (clear_nv, CLEAR_NV_MOUNT_NAME, "夜视去绿", prepare_clear_nv, verify_mount_clear_nv, "clear_nv_dir"),
+    ):
+        if enabled:
+            try:
+                mount_args[option] = _ensure_mount(steam, name, prepare, verify)
+            except (OSError, ValueError) as exc:
+                unavailable.append(f"{label}未启用（{exc}）")
     vfs_args, notes = build_launch_args(
-        clear_nv=clear_nv and paths.find_mount_dir(CLEAR_NV_MOUNT_NAME) is not None,
-        fast_start=fast_start and fast_start_dir is not None,
-        fast_start_dir=fast_start_dir,
+        clear_nv="clear_nv_dir" in mount_args,
+        fast_start="fast_start_dir" in mount_args,
+        **mount_args,
     )
     cmd = [str(steam), "-applaunch", APP_ID, *vfs_args]
     subprocess.Popen(cmd, cwd=str(steam.parent), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    if unavailable:
-        return f"已通过 Steam 启动游戏。跳过动画未启用：{unavailable}"
-    if notes:
-        return f"已通过 Steam 启动游戏（零侵入加载：{' + '.join(notes)}）"
-    return "已通过 Steam 原版启动游戏"
+    applied = f"（{' + '.join(notes)}）" if notes else ""
+    detail = f"。{'；'.join(unavailable)}" if unavailable else ""
+    return f"已通过 Steam 启动游戏{applied}{detail}"

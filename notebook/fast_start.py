@@ -2,9 +2,10 @@
 from dataclasses import dataclass
 import hashlib
 from pathlib import Path
-import re
 import struct
 import zlib
+
+from . import steam_resources
 
 
 @dataclass(frozen=True)
@@ -44,42 +45,7 @@ PATCHES = (
 )
 
 
-def _find_archives(steam: Path) -> Path:
-    libraries = [steam.parent]
-    manifest = steam.parent / "steamapps" / "libraryfolders.vdf"
-    if manifest.is_file():
-        libraries.extend(
-            Path(value.replace("\\\\", "\\"))
-            for value in re.findall(r'^\s*"path"\s*"([^"\r\n]+)"', manifest.read_text(encoding="utf-8-sig"), re.M)
-        )
-    for library in libraries:
-        archives = library / "steamapps/common/theHunterCotW/archives_win64"
-        if archives.is_dir():
-            return archives
-    raise ValueError("未在 Steam 库找到游戏资源")
-
-
 def prepare(steam: Path, destination: Path) -> None:
-    archives = _find_archives(steam)
-    pending = {patch.archive_key: patch for patch in PATCHES}
-    overlays = {}
-    for index in sorted(archives.glob("game*.tab")):
-        inventory = index.read_bytes()
-        if not inventory.startswith(b"TAB\x00") or (len(inventory) - 12) % 12:
-            continue
-        for key, offset, size in struct.iter_unpack("<III", inventory[12:]):
-            if key in pending:
-                patch = pending.pop(key)
-                with index.with_suffix(".arc").open("rb") as source:
-                    source.seek(offset)
-                    overlays[patch.path] = patch.apply(source.read(size))
-        if not pending:
-            break
-    if pending:
-        raise ValueError("Steam 游戏归档中缺少启动动画资源")
-    for relative, data in overlays.items():
-        file = destination / relative
-        file.parent.mkdir(parents=True, exist_ok=True)
-        staged = file.with_suffix(".tmp")
-        staged.write_bytes(data)
-        staged.replace(file)
+    assets = steam_resources.read_assets(steam, {patch.archive_key for patch in PATCHES})
+    overlays = {patch.path: patch.apply(assets[patch.archive_key]) for patch in PATCHES}
+    steam_resources.write_overlay(destination, overlays)
