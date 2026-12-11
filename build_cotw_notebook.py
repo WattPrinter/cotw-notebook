@@ -10,6 +10,23 @@ import sys
 from notebook import __version__
 
 
+PRIVATE_FILES = {"settings.json", "map_marks.json", "map_marks.bak.json", "hunt_journal.json"}
+PUBLIC_DATA_TYPES = {".json", ".png", ".jpg", ".webp", ".md"}
+
+
+def verify_public_resources(directory: Path, allowed_types: set[str]) -> None:
+    """Fail the build if a resource tree contains anything outside its asset types."""
+    for path in directory.rglob("*"):
+        relative = path.relative_to(directory)
+        if (
+            path.is_symlink()
+            or any(part.startswith(".") or part.lower() == "user_data" for part in relative.parts)
+            or path.name.lower() in PRIVATE_FILES
+            or path.is_file() and path.suffix.lower() not in allowed_types
+        ):
+            raise ValueError(f"Unexpected file in public resources: {relative}")
+
+
 def main():
     source = Path(__file__).resolve().parent
     build = source / ".build"
@@ -17,7 +34,14 @@ def main():
     os.environ.setdefault("PYINSTALLER_CONFIG_DIR", str(build / "cache"))
 
     gallery = os.environ.get("COTW_NOTEBOOK_FUR_GALLERY")
-    gallery_args = ["--add-data", f"{Path(gallery).resolve()};fur_gallery"] if gallery else []
+    verify_public_resources(source / "notebook" / "data", PUBLIC_DATA_TYPES)
+    gallery_args = []
+    if gallery:
+        gallery_dir = Path(gallery).resolve(strict=True)
+        if not gallery_dir.is_dir():
+            raise ValueError("COTW_NOTEBOOK_FUR_GALLERY must be a directory")
+        verify_public_resources(gallery_dir, {".webp"})
+        gallery_args = ["--add-data", f"{gallery_dir};fur_gallery"]
     runtime_name = "_internal"
     sys.argv = [
         "PyInstaller",

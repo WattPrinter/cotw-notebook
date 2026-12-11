@@ -6,3 +6,12 @@ __pycache__/
 /dist/
 /.build/
 release-target.txt
+settings.json
+map_marks.json
+map_marks.bak.json
+hunt_journal.json
+hunt_journal.json.migrated
+hunting_log_adf
+found_need_zones_adf
+playerinformation_adf
+worlditemsdata_adf
