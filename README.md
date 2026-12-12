@@ -23,3 +23,25 @@ Windows x64 的 Steam 游戏伴侣。[下载最新免安装版](https://github.c
 在 Windows 上使用 Python 3.12，安装 Pillow、NumPy 和 PyInstaller 后运行 python build_cotw_notebook.py。ZIP 生成在 dist 下。若拥有可使用的毛色图片，可设置 COTW_NOTEBOOK_FUR_GALLERY 指向图片文件夹后构建。
 
 游戏相关图片的出处见 notebook/data/species_reference/CREDITS.md。
+
+## 游戏画面对比
+
+### 瞄准镜视角
+
+![游戏原生 28 与手账 38、48 的画面对比](docs/screenshots/scope-view.png)
+
+### 世界视角
+
+![游戏原生 90 与手账 100、110 的画面对比](docs/screenshots/world-view.png)
+
+### 机瞄视角
+
+![游戏原生 20 与手账 30、40 的画面对比](docs/screenshots/iron-sight-view.png)
+
+### 持枪视角
+
+![游戏原生 33 与手账 45、55 的画面对比](docs/screenshots/held-view.png)
+
+### 夜视滤镜
+
+![游戏原生绿色滤镜与手账青色滤镜对比](docs/screenshots/night-filter.png)

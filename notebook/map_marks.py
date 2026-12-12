@@ -105,7 +105,7 @@ class MapMarksStore:
 
     def add_death_pin(self, reserve_id: int, species_code: str, x: float, z: float, ts: str = "") -> dict:
         key = self._key(reserve_id, species_code)
-        pin = {"x": round(float(x), 1), "z": round(float(z), 1), "ts": str(ts or "")}
+        pin = {"x": float(x), "z": float(z), "ts": str(ts or "")}
         self._death_pins.setdefault(key, []).append(pin)
         self._save()
         return pin

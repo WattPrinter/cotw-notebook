@@ -1605,8 +1605,19 @@ class COTWNotebookApp:
         sx, sy, _px, _py = origin
         if (event.x - sx) ** 2 + (event.y - sy) ** 2 > 25:
             return
+        if not self.current_species:
+            return
+        waypoint = self._waypoint_at(event.x, event.y)
+        if waypoint is not None:
+            pins = self.marks.get_death_pins(self.current_reserve.reserve_id, self.current_species.code)
+            for idx, pin in enumerate(pins):
+                if (pin["x"], pin["z"]) == waypoint:
+                    self._show_map_click_menu(event, waypoint, pin_index=idx)
+                    return
+            self._record_death_pin_at_world(*waypoint)
+            return
         position = self._canvas_to_world(event.x, event.y)
-        if position is not None and self.current_species is not None:
+        if position is not None:
             self._show_map_click_menu(event, position)
 
     def _canvas_to_norm(self, cx: float, cy: float) -> tuple[float, float] | None:
@@ -1708,7 +1719,7 @@ class COTWNotebookApp:
         pins = self.marks.get_death_pins(self.current_reserve.reserve_id, self.current_species.code)
         self._draw_death_pins()
         self.set_toast(
-            f"☠ 已在指针位置 ({wx:.0f}, {wz:.0f}) 标记死亡点 #{len(pins)}（单击标记可打开清除菜单）"
+            f"☠ 已在位置 ({wx:.0f}, {wz:.0f}) 标记死亡点 #{len(pins)}（单击标记可打开清除菜单）"
         )
 
     def _record_death_pin_at_cursor(self) -> bool:
@@ -1731,7 +1742,7 @@ class COTWNotebookApp:
             if self._hover_canvas_pos is None:
                 return False
             cx, cy = self._hover_canvas_pos
-        wpos = self._canvas_to_world(cx, cy)
+        wpos = self._waypoint_at(cx, cy) or self._canvas_to_world(cx, cy)
         if not wpos:
             return False
         self._last_m_pin_ts = now
@@ -1825,10 +1836,10 @@ class COTWNotebookApp:
             self._draw_death_pins()
             self.set_toast(f"✓ 已清除猎物死亡标记 #{idx + 1}")
 
-    def _show_map_click_menu(self, event, position):
+    def _show_map_click_menu(self, event, position, *, pin_index=None):
         menu = self._map_click_menu
         menu.delete(0, "end")
-        idx = self._find_death_pin_at(event.x, event.y)
+        idx = pin_index if pin_index is not None else self._find_death_pin_at(event.x, event.y)
         if idx >= 0:
             menu.add_command(label="清除死亡点", command=lambda: self._delete_death_pin(idx))
         else:
@@ -2324,6 +2335,14 @@ class COTWNotebookApp:
         except Exception:
             return None
 
+    def _waypoint_at(self, x, y):
+        # Only the rendered pin, not the floating distance label, snaps to game coordinates.
+        if self.live_waypoint and self.live_waypoint[0] == self._drink_context():
+            for item in self.map_canvas.find_overlapping(x, y, x, y):
+                if "waypoint_icon" in self.map_canvas.gettags(item):
+                    return self.live_waypoint[1]
+        return None
+
     def _draw_waypoint(self):
         c = self.map_canvas
         tag = "live_waypoint"
@@ -2340,7 +2359,7 @@ class COTWNotebookApp:
         dist = math.dist(pos, self.player_world_pos)
         dark = "#251033"
         c.create_polygon(x,y,x-9,y-14,x-9,y-20,x-5,y-25,x+5,y-25,x+9,y-20,x+9,y-14,
-                         fill="#c578ff", outline=dark, width=2, tags=tag)
+                         fill="#c578ff", outline=dark, width=2, tags=(tag, "waypoint_icon"))
         c.create_oval(x-4,y-21,x+4,y-13,fill="#fffaff",outline=dark,tags=tag)
         tx = x+14 if x < c.winfo_width()-88 else x-14
         label = c.create_text(tx, max(10,y-16), text=f"{dist:.0f} m", fill="#f3d9ff",
