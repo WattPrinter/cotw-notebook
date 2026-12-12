@@ -28,6 +28,7 @@ def verify_public_resources(directory: Path, allowed_types: set[str]) -> None:
 
 
 def main():
+    test_dir = Path(sys.argv[2]).resolve() if len(sys.argv) == 3 and sys.argv[1] == "--test-dir" else None
     source = Path(__file__).resolve().parent
     build = source / ".build"
     out_dir = source / "dist"
@@ -72,6 +73,10 @@ def main():
     runpy.run_module("PyInstaller", run_name="__main__")
 
     dist = build / "dist" / "COTW-Notebook"
+    if test_dir is not None:
+        shutil.copytree(dist, test_dir)
+        print(f"Built test directory: {test_dir}")
+        return
     archive = out_dir / f"COTW-Notebook-{__version__}-Windows-x64"
     shutil.make_archive(str(archive), "zip", root_dir=dist.parent, base_dir=dist.name)
     print(f"Built portable archive: {archive}.zip")

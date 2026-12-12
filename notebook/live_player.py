@@ -1,4 +1,4 @@
-"""Read ONLY the player's own live camera (X, Z) coordinate; zero animal memory reads."""
+"""Read ONLY the player's own live camera and personal waypoint; zero animal memory reads."""
 from __future__ import annotations
 
 import ctypes
@@ -15,13 +15,42 @@ CAMERA_OFFSETS = {
 }
 
 
+# User waypoint shared by the binocular and map UI, Steam 27286122.
+WAYPOINT_UI = {"9e8fddaf4bfdf3a11b3f139142b67539f3ba76f4747de2cd1f89755fdbad882f": 0x280C698}
+
+
+def decode_waypoint(data):
+    if len(data) != 68 or data[67] != 1 or struct.unpack_from("<Q", data, 16)[0] != 0x123456789:
+        return None
+    x, y, z = struct.unpack_from("<fff", data)
+    if not all(math.isfinite(v) for v in (x, y, z)) or max(abs(x), abs(z)) > 30000:
+        return None
+    return x, z
+
+
+def read_waypoint(handle, slot):
+    if not slot:
+        return None
+    ptr = ctypes.c_uint64()
+    if not kernel32.ReadProcessMemory(handle, ctypes.c_void_p(slot), ctypes.byref(ptr), 8, None):
+        return None
+    if not 0x10000 <= ptr.value < 0x7ffffffff000:
+        return None
+    buf = ctypes.create_string_buffer(68)
+    if kernel32.ReadProcessMemory(handle, ctypes.c_void_p(ptr.value + 0x390), buf, 68, None):
+        return decode_waypoint(buf.raw)
+    return None
+
+
 class LivePlayer:
     def __init__(self):
+        self.waypoint = self.waypoint_slot = None
         self.process_key = None
         self.camera_address = None
         self.failure = None
 
     def _setup(self, handle, key):
+        self.waypoint_slot = None
         self.process_key, self.camera_address, self.failure = None, None, None
         query = kernel32.QueryFullProcessImageNameW
         query.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
@@ -63,11 +92,14 @@ class LivePlayer:
             name = ctypes.create_unicode_buffer(512)
             if psapi.GetModuleBaseNameW(handle, module, name, len(name)) and name.value.lower() == "thehuntercotw_f.exe":
                 self.camera_address = module + camera_offset
+                offset = WAYPOINT_UI.get(digest.hexdigest())
+                self.waypoint_slot = module + offset if offset else None
                 self.process_key = key
                 return
         self.failure = "无法找到游戏模块"
 
     def read(self) -> tuple[tuple[float, float] | None, str | None]:
+        self.waypoint = None
         proc = GameProcess()
         handle = proc._open()
         if not handle:
@@ -93,6 +125,7 @@ class LivePlayer:
                 return None, "当前不在保护区地图内"
             if x == y == z == 0:
                 return None, "等待玩家进入地图"
+            self.waypoint = read_waypoint(handle, self.waypoint_slot)
             return (float(x), float(z)), None
         finally:
             kernel32.CloseHandle(handle)

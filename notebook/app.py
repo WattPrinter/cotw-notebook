@@ -28,6 +28,7 @@ from . import (
     map_detail,
     map_lakes,
     map_marks,
+    male_trend,
     official_maps,
     paths,
     reserves,
@@ -618,7 +619,7 @@ class COTWNotebookApp:
         self.root.title(WINDOW_TITLE)
         self.root.configure(bg=BORDER_GOLD)
         self.root.overrideredirect(True)  # Sleek Console-style frameless overlay window
-        self.root.attributes("-alpha", 0.97)
+        self.root.attributes("-alpha", 1.0)
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         w = max(1140, min(1420, int(sw * 0.80)))
         h = max(700, min(880, int(sh * 0.80)))
@@ -641,10 +642,7 @@ class COTWNotebookApp:
             reserves.get_reserve(self.cfg["last_reserve_id"]) or self.reserves_list[0]
         )
         self.roster: list[species_db.SpeciesInfo] = []
-        self.filtered_roster: list[species_db.SpeciesInfo] = []
         self.current_species: species_db.SpeciesInfo | None = None
-        self._species_cards: dict[str, tuple[tk.Frame, tk.Frame, tk.Label, tk.Label, tk.Label | None]] = {}
-
         self.tents_by_reserve: dict[int, list[dict]] = {}
         self._drink_reader = drink_zones.Reader(paths.data_file("drink_zone_history.db"))
         self._drink_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="drink-zones")
@@ -654,7 +652,11 @@ class COTWNotebookApp:
         self._drink_cache = {}
         self._drink_errors = {}
         self._drink_force = False
+        self._drink_manual_pending = False
+        self._drink_manual_read = False
         self._drink_markers = {}
+        self.live_waypoint = None
+        self._reserve_stamp = self._live_reserve = None
         self.player_world_pos: tuple[float, float] | None = None
         self._auto_applied_fov_key = None
         self._pulse_phase = 0.0
@@ -699,9 +701,11 @@ class COTWNotebookApp:
         self.layer_lookouts = tk.BooleanVar(value=True)
         self.layer_tents = tk.BooleanVar(value=True)
 
+        self.trend = male_trend.Tracker(paths.data_file("male_trend.sqlite3"))
         self._build_ui()
         self.reload_save_data()
         self._select_reserve(self.current_reserve)
+        self.root.after(200, self._poll_trend)
 
         # Battle-tested dual-path (WM_HOTKEY + 25ms GetAsyncKeyState) Backtick (`) Console trigger
         # Automatically hides if user switches from game to Desktop/other apps!
@@ -753,12 +757,7 @@ class COTWNotebookApp:
         t1.bind("<ButtonPress-1>", self._start_win_drag)
         t1.bind("<B1-Motion>", self._move_win_drag)
 
-        self.toast_var = tk.StringVar(value="你的荒野狩猎控制台 — 按 C 键在游戏内随时呼出 / 收起")
-        t2 = tk.Label(title_box, textvariable=self.toast_var, bg=BG_HEADER, fg=TEXT_SUB, font=("Microsoft YaHei UI", 8))
-        t2.pack(anchor="w")
-        t2.bind("<ButtonPress-1>", self._start_win_drag)
-        t2.bind("<B1-Motion>", self._move_win_drag)
-
+        self.toast_var = tk.StringVar()
         right_ctrl = tk.Frame(header, bg=BG_HEADER)
         right_ctrl.pack(side="right")
 
@@ -828,44 +827,9 @@ class COTWNotebookApp:
         self.reserve_combo.pack(side="left")
         self.reserve_combo.bind("<<ComboboxSelected>>", self._on_reserve_change)
 
-        # 2. Main 3-column body (compact padding so center map is maximally wide!)
+        # Map and species details
         body = tk.Frame(shell, bg=BG_ROOT)
         body.pack(fill="both", expand=True, padx=6, pady=6)
-
-        # --- Left Sidebar (compact 154px): Stylish Modern Species Card Buttons ---
-        left = tk.Frame(body, bg=BG_PANEL, width=154, highlightbackground=BORDER, highlightthickness=1)
-        left.pack(side="left", fill="y", padx=(0, 6))
-        left.pack_propagate(False)
-
-        left_hdr = tk.Frame(left, bg=BG_HEADER, padx=8, pady=7)
-        left_hdr.pack(fill="x")
-        tk.Label(left_hdr, text="物种名录", bg=BG_HEADER, fg=ACCENT, font=("Microsoft YaHei UI", 9, "bold")).pack(side="left")
-        self.roster_count_var = tk.StringVar(value="0 种")
-        tk.Label(left_hdr, textvariable=self.roster_count_var, bg=BG_HEADER, fg=TEXT_DIM, font=("Consolas", 8)).pack(side="right")
-
-        search_wrap = tk.Frame(left, bg=BG_PANEL, padx=6, pady=5)
-        search_wrap.pack(fill="x")
-        self.search_var = tk.StringVar()
-        self.search_var.trace_add("write", lambda *_: self._refresh_species_list())
-        tk.Entry(
-            search_wrap, textvariable=self.search_var, bg=BG_INPUT, fg=TEXT_MAIN,
-            insertbackground=ACCENT, relief="flat", font=("Microsoft YaHei UI", 8),
-            highlightbackground=BORDER, highlightthickness=1, highlightcolor=BORDER_GOLD,
-        ).pack(fill="x", ipady=3)
-
-        sp_scroll_wrap = tk.Frame(left, bg=BG_PANEL)
-        sp_scroll_wrap.pack(fill="both", expand=True, padx=4, pady=(0, 4))
-        self.sp_canvas = tk.Canvas(sp_scroll_wrap, bg=BG_PANEL, highlightthickness=0)
-        sp_sb = tk.Scrollbar(sp_scroll_wrap, orient="vertical", command=self.sp_canvas.yview, width=10)
-        self.sp_inner = tk.Frame(self.sp_canvas, bg=BG_PANEL)
-        self.sp_inner.bind("<Configure>", lambda _e: self.sp_canvas.configure(scrollregion=self.sp_canvas.bbox("all")))
-        self.sp_win_id = self.sp_canvas.create_window((0, 0), window=self.sp_inner, anchor="nw")
-        self.sp_canvas.bind("<Configure>", lambda e: self.sp_canvas.itemconfigure(self.sp_win_id, width=e.width))
-        self.sp_canvas.configure(yscrollcommand=sp_sb.set)
-        self.sp_canvas.pack(side="left", fill="both", expand=True)
-        sp_sb.pack(side="right", fill="y")
-        self.sp_canvas.bind("<Enter>", lambda _e: self.sp_canvas.bind_all("<MouseWheel>", self._on_species_scroll))
-        self.sp_canvas.bind("<Leave>", lambda _e: self.sp_canvas.unbind_all("<MouseWheel>"))
 
         # --- Right Sidebar (compact 332px): Species Card + Medal Strip + Drink Schedule + White-BG Fur Gallery ---
         right = tk.Frame(body, bg=BG_PANEL, width=332, highlightbackground=BORDER, highlightthickness=1)
@@ -886,11 +850,12 @@ class COTWNotebookApp:
             dx, dy = self._win_drag_origin
             self.root.geometry(f"+{event.x_root - dx}+{event.y_root - dy}")
 
-    def _on_species_scroll(self, event):
-        self.sp_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
-
     def set_toast(self, msg: str):
         self.toast_var.set(msg)
+        if hasattr(self, "map_canvas") and any(k in msg for k in ("失败", "异常", "未找到", "未识别", "启动提示")):
+            notice = tk.Label(self.map_canvas, text=msg, bg=BG_HEADER, fg=ACCENT, padx=10, pady=5)
+            notice.place(relx=.5, y=8, anchor="n")
+            notice.after(4000, notice.destroy)
 
     def _resolve_save_dir(self) -> Path | None:
         custom = str(self.cfg.get("custom_save_dir") or "").strip()
@@ -935,24 +900,38 @@ class COTWNotebookApp:
         top_bar = tk.Frame(parent, bg=BG_HEADER, padx=12, pady=5)
         top_bar.pack(fill="x")
 
-        self.map_title_var = tk.StringVar(value="保护区彩色生态地图")
-        tk.Label(top_bar, textvariable=self.map_title_var, bg=BG_HEADER, fg=ACCENT, font=("Microsoft YaHei UI", 10, "bold")).pack(side="left")
+        tk.Label(top_bar, text="物种", bg=BG_HEADER, fg=TEXT_SUB).pack(side="left", padx=(0, 6))
+        self.species_combo = ttk.Combobox(top_bar, state="readonly", width=26, height=18,
+                                          style="Amber.TCombobox", font=("Microsoft YaHei UI", 9, "bold"))
+        self.species_combo.pack(side="left")
+        self.species_combo.bind("<<ComboboxSelected>>", self._choose_species)
         self.drink_count_var = tk.StringVar(value="现存饮水点 —")
+        badge = tk.Frame(top_bar, bg="#143941")
+        badge.pack(side="left", padx=(9, 8))
         self.drink_count_badge = tk.Label(
-            top_bar, textvariable=self.drink_count_var, bg="#19343b", fg="#74eeff",
-            font=("Microsoft YaHei UI", 9, "bold"), padx=8, pady=2,
-        )
-        self.drink_count_badge.pack(side="left", padx=(10, 0))
+            badge, textvariable=self.drink_count_var, bg="#143941", fg="#8ef4ff",
+            font=("Microsoft YaHei UI", -12, "bold"), padx=7, pady=0, bd=0)
+        self.drink_count_badge.pack(side="left")
+        icon = self.refresh_drink_button = tk.Canvas(
+            badge, width=26, height=26, bg="#143941", highlightthickness=0, cursor="hand2", takefocus=True)
+        icon.pack(side="left")
+        icon.create_line(0, 5, 0, 21, fill="#39717a")
+        icon.create_arc(7, 7, 19, 19, start=35, extent=285, style="arc", outline="#93f6ff", width=2)
+        icon.create_polygon(14, 10, 20, 11, 19, 5, fill="#93f6ff")
+        for event in ("<Enter>", "<FocusIn>"):
+            icon.bind(event, lambda _: icon.configure(bg="#24616c"))
+        for event in ("<Leave>", "<FocusOut>"):
+            icon.bind(event, lambda _: icon.configure(bg="#143941"))
+        for event in ("<Button-1>", "<Return>", "<space>"):
+            icon.bind(event, lambda _: self._manual_refresh_drink_points())
 
-        map_actions = tk.Frame(parent, bg=BG_HEADER, padx=12, pady=3)
-        map_actions.pack(fill="x")
         _make_modern_button(
-            map_actions, "↺ 重置草稿", self._clear_draft_strokes,
+            top_bar, "↺ 重置草稿", self._clear_draft_strokes,
             bg="#362c14", fg="#ffe066", hover_bg="#4f401b", hover_fg="#fff2a6",
             border_color="#8a6f28", padx=9, pady=2, font=("Microsoft YaHei UI", 8, "bold"),
         ).pack(side="left")
         self.coord_var = tk.StringVar(value="左键平移 · 滚轮缩放 · 单击管理死亡点")
-        tk.Label(map_actions, textvariable=self.coord_var, bg=BG_HEADER, fg=TEXT_SUB, font=("Consolas", 9)).pack(side="right")
+        tk.Label(top_bar, textvariable=self.coord_var, bg=BG_HEADER, fg=TEXT_SUB, font=("Microsoft YaHei UI", -11)).pack(side="right")
 
         self._hover_canvas_pos: tuple[float, float] | None = None
         self.map_canvas = tk.Canvas(parent, bg="#12100b", highlightthickness=0, cursor="crosshair")
@@ -978,27 +957,8 @@ class COTWNotebookApp:
         self._last_m_pin_ts = 0.0
         self._m_key_was_down = False
 
-        bar = tk.Frame(parent, bg=BG_HEADER, padx=10, pady=7)
+        bar = tk.Frame(parent, bg=BG_HEADER, padx=6, pady=3)
         bar.pack(fill="x")
-
-        drink_bar = tk.Frame(parent, bg=BG_HEADER, padx=10)
-        drink_bar.pack(fill="x")
-        tk.Checkbutton(
-            drink_bar, text="已发现饮水点", variable=self.layer_drink_points,
-            command=self._draw_drink_points, bg=BG_HEADER, fg="#74eeff",
-            activebackground=BG_HEADER, activeforeground="#74eeff", selectcolor=BG_INPUT,
-            font=("Microsoft YaHei UI", 9, "bold"),
-        ).pack(side="left")
-        self.drink_status_var = tk.StringVar(value="正在读取存档…")
-        tk.Label(drink_bar, textvariable=self.drink_status_var, bg=BG_HEADER, fg=TEXT_SUB,
-                 font=("Microsoft YaHei UI", 8)).pack(side="left", padx=6)
-        _make_modern_button(
-            drink_bar, "刷新饮水点", self._refresh_drink_points, bg=BG_CARD, fg="#74eeff",
-            padx=7, pady=2, font=("Microsoft YaHei UI", 8),
-        ).pack(side="right")
-        self.detail_credit_var = tk.StringVar()
-        tk.Label(drink_bar, textvariable=self.detail_credit_var, bg=BG_HEADER, fg=TEXT_SUB,
-                 font=("Microsoft YaHei UI", 8)).pack(side="right", padx=6)
 
         for var, text, color in (
             (self.layer_pressure, "压力云层", PURPLE_PRESSURE),
@@ -1006,13 +966,15 @@ class COTWNotebookApp:
             (self.layer_outposts, "前哨站", "#f2c46d"),
             (self.layer_lookouts, "瞭望塔", "#82d4ff"),
             (self.layer_tents, "帐篷", "#67e883"),
+            (self.layer_drink_points, "已发现饮水点", "#ffed68"),
         ):
             tk.Checkbutton(
-                bar, text=text, variable=var, command=self._render_map,
+                bar, text=text, variable=var,
+                command=self._draw_drink_points if var is self.layer_drink_points else self._render_map,
                 bg=BG_HEADER, fg=color, selectcolor=BG_INPUT,
                 activebackground=BG_HEADER, activeforeground=color,
-                font=("Microsoft YaHei UI", 9, "bold"),
-            ).pack(side="left", padx=(0, 6))
+                font=("Microsoft YaHei UI", -12, "bold"), padx=1,
+            ).pack(side="left", padx=(0, 3))
 
         _make_modern_button(bar, "清空云层", self._clear_species_kills, bg=BG_CARD, fg=TEXT_SUB, padx=6, pady=2, font=("Microsoft YaHei UI", 8)).pack(side="right", padx=(3, 0))
         _make_modern_button(bar, "清死亡点", self._clear_death_pins, bg=BG_CARD, fg="#ff9eb0", padx=6, pady=2, font=("Microsoft YaHei UI", 8)).pack(side="right", padx=(3, 0))
@@ -1024,9 +986,16 @@ class COTWNotebookApp:
             font=("Microsoft YaHei UI", 8, "bold"),
         )
         self.main_lake_btn.pack(side="right", padx=(3, 0))
+        self.drink_status_var = tk.StringVar(value="正在读取存档…")
+        self.detail_credit_var = tk.StringVar()
+        tk.Label(bar, textvariable=self.drink_status_var, bg=BG_HEADER, fg=TEXT_SUB,
+                 font=("Microsoft YaHei UI", -11), anchor="w").pack(side="left", padx=4)
+        tk.Label(bar, textvariable=self.detail_credit_var, bg=BG_HEADER, fg=TEXT_SUB,
+                 font=("Microsoft YaHei UI", -10)).pack(side="right", padx=3)
+
 
     def _build_species_card(self, parent):
-        hdr = tk.Frame(parent, bg=BG_CARD, padx=12, pady=10)
+        hdr = tk.Frame(parent, bg=BG_CARD, padx=12, pady=5)
         hdr.pack(fill="x")
 
         self.logo_label = tk.Label(hdr, bg=BG_CARD)
@@ -1036,77 +1005,108 @@ class COTWNotebookApp:
         name_col.pack(side="left", fill="both", expand=True)
         self.sp_zh_var = tk.StringVar(value="—")
         self.sp_en_var = tk.StringVar(value="")
-        self.sp_meta_var = tk.StringVar(value="")
         tk.Label(name_col, textvariable=self.sp_zh_var, bg=BG_CARD, fg=TEXT_MAIN, font=("Microsoft YaHei UI", 13, "bold"), anchor="w").pack(fill="x")
         tk.Label(name_col, textvariable=self.sp_en_var, bg=BG_CARD, fg=TEXT_SUB, font=("Segoe UI", 9, "italic"), anchor="w").pack(fill="x")
-        tk.Label(name_col, textvariable=self.sp_meta_var, bg=BG_CARD, fg=ACCENT, font=("Microsoft YaHei UI", 9), anchor="w").pack(fill="x", pady=(2, 0))
+        self.medals_var = tk.StringVar()
+        self.medal_tip = tk.Label(name_col, textvariable=self.medals_var, bg=BG_INPUT, fg=ACCENT,
+                                  font=("Microsoft YaHei UI", -12, "bold"), justify="left",
+                                  padx=6, pady=4, highlightbackground=BORDER_GOLD, highlightthickness=1)
+        self.weight_tip = tk.Label(name_col, bg=BG_INPUT, fg="#fff1d2",
+                                   font=("Microsoft YaHei UI", -13, "bold"), justify="left",
+                                   padx=6, pady=3, highlightbackground=BORDER_GOLD, highlightthickness=1)
 
+        def bind_tip(widget, tip):
+            widget.bind("<Enter>", lambda _: tip.place(x=0, rely=.5, anchor="w", relwidth=1))
+            for event in ("<Leave>", "<Unmap>"):
+                widget.bind(event, lambda _: tip.place_forget())
+
+        bind_tip(self.logo_label, self.weight_tip)
+        self.medal_labels = {}
         # Per-species Medal Count Strip
-        medal_strip = tk.Frame(parent, bg=BG_INPUT, padx=10, pady=7, highlightbackground=BORDER, highlightthickness=1)
-        medal_strip.pack(fill="x", padx=10, pady=(6, 2))
+        medal_strip = tk.Frame(parent, bg=BG_INPUT, padx=10, pady=4, highlightbackground=BORDER, highlightthickness=1)
+        medal_strip.pack(fill="x", padx=10, pady=(3, 1))
         self.medal_count_vars: dict[str, tk.StringVar] = {}
-        for mkey, mlabel, mcolor in (
-            ("silver", "银牌", "#cfd8e0"),
-            ("gold", "金牌", "#f2c64b"),
-            ("diamond", "钻石", "#64d8ff"),
-            ("great_one", "G1", "#ff708c"),
+        for mkey, mcolor in (
+            ("silver", "#cfd8e0"),
+            ("gold", "#f2c64b"),
+            ("diamond", "#64d8ff"),
+            ("great_one", "#ff708c"),
         ):
             cell = tk.Frame(medal_strip, bg=BG_INPUT)
             cell.pack(side="left", expand=True, fill="x")
-            icon = ImageTk.PhotoImage(species_db.render_medal_icon(mkey, size=18))
+            icon = ImageTk.PhotoImage(species_db.render_medal_icon(mkey, size=24))
             self._medal_icons[mkey] = icon
-            tk.Label(cell, image=icon, bg=BG_INPUT).pack(side="left", padx=(2, 3))
-            tk.Label(cell, text=mlabel, bg=BG_INPUT, fg=TEXT_SUB, font=("Microsoft YaHei UI", 8)).pack(side="left")
+            medal = self.medal_labels[mkey] = tk.Label(cell, image=icon, bg=BG_INPUT)
+            medal.pack(side="left", padx=(2, 3))
+            bind_tip(medal, self.medal_tip)
             cvar = tk.StringVar(value="0")
             self.medal_count_vars[mkey] = cvar
             tk.Label(cell, textvariable=cvar, bg=BG_INPUT, fg=mcolor, font=("Consolas", 10, "bold")).pack(side="left", padx=(4, 0))
 
-        stats_box = tk.Frame(parent, bg=BG_PANEL, padx=10, pady=4)
-        stats_box.pack(fill="x")
-        self.medals_var = tk.StringVar(value="")
         self.senses_var = tk.StringVar(value="")
         self.callers_var = tk.StringVar(value="")
         self.habit_var = tk.StringVar(value="")
-        tk.Label(stats_box, textvariable=self.medals_var, bg=BG_PANEL, fg=ACCENT, font=("Microsoft YaHei UI", 8, "bold"), anchor="w").pack(fill="x")
-        tk.Label(stats_box, textvariable=self.senses_var, bg=BG_PANEL, fg=TEXT_SUB, font=("Microsoft YaHei UI", 8), anchor="w", pady=1).pack(fill="x")
-        tk.Label(stats_box, textvariable=self.callers_var, bg=BG_PANEL, fg=TEXT_SUB, font=("Microsoft YaHei UI", 8), anchor="w", wraplength=310, justify="left").pack(fill="x")
+        stats = tk.Frame(parent, bg=BG_PANEL)
+        self.trend.mount(stats)
+        notes = tk.Canvas(parent, bg=BG_PANEL, highlightthickness=0)
+        details = tk.Frame(notes, bg=BG_PANEL, padx=4)
+        notes_id = notes.create_window(0, 0, window=details, anchor="nw")
+        notes.bind("<Configure>", lambda e: notes.itemconfigure(notes_id, width=e.width))
+        details.bind("<Configure>", lambda _: notes.configure(scrollregion=notes.bbox("all")))
+        tk.Label(details, textvariable=self.senses_var, bg=BG_PANEL, fg=TEXT_SUB, font=("Microsoft YaHei UI", 8), anchor="w", pady=1).pack(fill="x")
+        tk.Label(details, textvariable=self.callers_var, bg=BG_PANEL, fg=TEXT_SUB, font=("Microsoft YaHei UI", 8), anchor="w", wraplength=285, justify="left").pack(fill="x")
         tk.Label(
-            stats_box, textvariable=self.habit_var, bg=BG_INPUT, fg="#e8d9b8",
-            font=("Microsoft YaHei UI", 8), anchor="w", wraplength=304, justify="left",
+            details, textvariable=self.habit_var, bg=BG_INPUT, fg="#e8d9b8",
+            font=("Microsoft YaHei UI", 8), anchor="w", wraplength=270, justify="left",
             padx=7, pady=5, highlightbackground=BORDER, highlightthickness=1,
         ).pack(fill="x", pady=(4, 1))
 
+        for widget in (notes, details, *details.winfo_children()):
+            widget.bind("<MouseWheel>", lambda e: notes.yview_scroll(-int(e.delta/120), "units"))
+        self.info_notes = notes
+
         # Merged Sleek 24h Schedule Bar (click or drag directly on the bar; red vertical line indicator)
-        sched_box = tk.Frame(parent, bg=BG_CARD, padx=10, pady=7, highlightbackground=BORDER, highlightthickness=1)
-        sched_box.pack(fill="x", padx=8, pady=(2, 6))
+        sched_box = tk.Frame(parent, bg=BG_CARD, padx=10, pady=4, highlightbackground=BORDER, highlightthickness=1)
+        sched_box.pack(fill="x", padx=9, pady=(7, 9))
 
-        sched_top = tk.Frame(sched_box, bg=BG_CARD)
-        sched_top.pack(fill="x")
-        tk.Label(sched_top, text="作息表（可直接在条上拖拽）", bg=BG_CARD, fg=TEXT_MAIN, font=("Microsoft YaHei UI", 8, "bold")).pack(side="left")
-        self.activity_badge = tk.Label(sched_top, text="09:00 · 饮水期", bg=BG_INPUT, fg=DEEP_BLUE_DRINK, padx=7, pady=1, font=("Microsoft YaHei UI", 8, "bold"))
-        self.activity_badge.pack(side="right")
-
-        self.sched_canvas = tk.Canvas(sched_box, height=38, bg=BG_CARD, highlightthickness=0, cursor="sb_h_double_arrow")
-        self.sched_canvas.pack(fill="x", pady=(5, 2))
+        self.sched_canvas = tk.Canvas(sched_box, height=38, bg="#16130e", highlightthickness=0, cursor="sb_h_double_arrow")
+        self.sched_canvas.pack(fill="x")
         self.sched_canvas.bind("<Configure>", lambda _e: self._draw_schedule_bar())
         self.sched_canvas.bind("<Button-1>", self._on_sched_scrub)
         self.sched_canvas.bind("<B1-Motion>", self._on_sched_scrub)
         self.sched_canvas.bind("<ButtonRelease-1>", self._on_sched_release)
 
-        legend_row = tk.Frame(sched_box, bg=BG_CARD)
-        legend_row.pack(fill="x", pady=(0, 0))
-        tk.Label(legend_row, text="■ 深蓝 = 饮水点分布", bg=BG_CARD, fg=DEEP_BLUE_DRINK, font=("Microsoft YaHei UI", 8, "bold")).pack(side="left")
-        self.drink_window_var = tk.StringVar(value="")
-        tk.Label(legend_row, textvariable=self.drink_window_var, bg=BG_CARD, fg=ACCENT, font=("Consolas", 8, "bold")).pack(side="right")
+        self.sched_canvas.bind("<Motion>", self._preview_activity)
+        self.sched_canvas.bind("<Leave>", lambda _: self.sched_canvas.delete("preview"))
 
-        # Fur Gallery Header
-        fur_hdr = tk.Frame(parent, bg=BG_PANEL, padx=12, pady=4)
-        fur_hdr.pack(fill="x")
-        tk.Label(fur_hdr, text="毛色图鉴与稀有度概率（含 G1）", bg=BG_PANEL, fg=ACCENT, font=("Microsoft YaHei UI", 10, "bold")).pack(side="left")
-        tk.Label(fur_hdr, text="悬浮直接看白底大图", bg=BG_PANEL, fg=TEXT_SUB, font=("Microsoft YaHei UI", 8)).pack(side="right")
-
+        tab_row = tk.Frame(parent, bg=BG_PANEL)
+        tab_row.pack(fill="x", padx=8, pady=(0, 5))
         fur_wrap = tk.Frame(parent, bg=BG_PANEL)
-        fur_wrap.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+        self.info_tabs = []
+        self._gallery_code = None
+        pages = (stats, fur_wrap, notes)
+        def select_tab(index):
+            self._fur_hover.hide_now()
+            self.info_index = index
+            for i, frame in enumerate(pages):
+                self.info_tabs[i].configure(bg="#efbf58" if i == index else "#392f20",
+                                            fg="#20180b" if i == index else "#f7e8ce")
+                frame.pack_forget()
+            pages[index].pack(fill="both", expand=True, padx=8, pady=(4, 8))
+            if index == 1 and self.current_species and self._gallery_code != self.current_species.code:
+                self._populate_fur_gallery(self.current_species)
+
+        for i, name in enumerate(("种群统计", "毛色图鉴", "感官与习性")):
+            tab = tk.Label(tab_row, text=name, font=("Microsoft YaHei UI", -12, "bold"),
+                           cursor="hand2", pady=6)
+            tab.pack(side="left", fill="x", expand=True, padx=1)
+            tab.bind("<Button-1>", lambda _, index=i: select_tab(index))
+            self.info_tabs.append(tab)
+        self.guide_button = _make_modern_button(
+            tab_row, "评分机制", self._show_scoring_guide, bg="#19343b", fg="#8aebfc",
+            hover_bg="#245162", padx=3, pady=3, font=("Microsoft YaHei UI", -12, "bold"))
+        self.guide_button.pack(side="left", fill="both", expand=True, padx=1)
+        select_tab(0)
         self.fur_canvas = tk.Canvas(fur_wrap, bg=BG_PANEL, highlightthickness=0)
         fur_sb = tk.Scrollbar(fur_wrap, orient="vertical", command=self.fur_canvas.yview)
         self.fur_inner = tk.Frame(self.fur_canvas, bg=BG_PANEL)
@@ -1118,6 +1118,15 @@ class COTWNotebookApp:
         fur_sb.pack(side="right", fill="y")
         self.fur_canvas.bind("<Enter>", lambda _e: self.fur_canvas.bind_all("<MouseWheel>", self._on_fur_scroll))
         self.fur_canvas.bind("<Leave>", lambda _e: self.fur_canvas.unbind_all("<MouseWheel>"))
+
+    def _show_scoring_guide(self):
+        from .scoring_guide import ScoringGuide
+        if not self.current_species:
+            return
+        previous = getattr(self, "scoring_guide", None)
+        if previous and previous.winfo_exists():
+            previous.destroy()
+        self.scoring_guide = ScoringGuide(self.root, self.trend, self.current_species)
 
     def _on_fur_scroll(self, event):
         self.fur_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
@@ -1184,15 +1193,24 @@ class COTWNotebookApp:
         self._pressure_cache_key = None
         self.roster = species_db.species_for_reserve(reserve.reserve_id)
         self._refresh_species_list()
-        if self.filtered_roster:
-            self._select_species(self.filtered_roster[0])
+        if self.roster:
+            self._select_species(self.roster[0])
         else:
             self.current_species = None
+            self.trend.sync(self._drink_context(), None)
             self._render_map()
         self._schedule_drink_poll(0)
 
     def _drink_context(self):
         return self.save_dir, self.current_reserve.reserve_id
+
+    def _manual_refresh_drink_points(self):
+        if self.save_dir is None:
+            self.set_toast("未找到游戏存档，请先选择存档")
+            return
+        self._drink_manual_pending = True
+        self.drink_status_var.set("正在重新读取饮水点存档…")
+        self._refresh_drink_points()
 
     def _refresh_drink_points(self):
         self._drink_force = True
@@ -1214,6 +1232,8 @@ class COTWNotebookApp:
             return
         if future is not None:
             self._drink_future = None
+            manual = self._drink_manual_read
+            self._drink_manual_read = False
             key = self._drink_key
             previous = self._drink_cache.get(key)
             old_error = self._drink_errors.get(key)
@@ -1229,24 +1249,55 @@ class COTWNotebookApp:
             if key[0] != context[0]:
                 self._drink_cache.pop(key, None)
                 self._drink_errors.pop(key, None)
-            if key == context and (previous != self._drink_cache.get(key)
-                                   or old_error != self._drink_errors.get(key)):
-                self._draw_drink_points()
+            if key == context:
+                if manual or previous != self._drink_cache.get(key) or old_error != self._drink_errors.get(key):
+                    self._draw_drink_points()
+                if manual and not self._drink_manual_pending:
+                    self._report_drink_refresh(key, previous)
+            elif manual and context[0] is not None:
+                # If the map or save changed mid-read, complete the request for the current view.
+                self._drink_manual_pending = True
+                self._drink_force = True
             if key == context and not self._drink_force:
                 self._schedule_drink_poll(5000)
                 return
         if context[0] is None:
+            self._drink_manual_pending = False
             self._draw_drink_points()
             self._schedule_drink_poll(5000)
             return
         if context not in self._drink_cache and context not in self._drink_errors:
             self.drink_status_var.set("正在读取存档…")
         self._drink_key = context
+        self._drink_manual_read, self._drink_manual_pending = self._drink_manual_pending, False
         self._drink_future = self._drink_executor.submit(
             self._drink_reader.read, *context, force=self._drink_force,
         )
         self._drink_force = False
         self._schedule_drink_poll(100)
+
+    def _report_drink_refresh(self, key, previous):
+        error = self._drink_errors.get(key)
+        if error:
+            self.set_toast(f"饮水点刷新失败：{error}")
+            return
+        snapshot = self._drink_cache[key]
+        species = self.current_species
+        points = snapshot.points.get(species.code, ()) if species else ()
+        if not snapshot.reserve_recorded and not points:
+            self.set_toast("已读取存档，此地图还没有饮水点发现记录")
+            return
+        count = len({point.location for point in points if point.retired_at is None})
+        old_points = previous.points.get(species.code, ()) if previous and species else None
+        saved = f"存档 {snapshot.saved_at:%H:%M:%S}"
+        if previous == snapshot:
+            status = "存档无新变化"
+        elif old_points == points:
+            status = "已读取，当前物种饮水点无变化"
+        else:
+            status = "饮水点已刷新"
+        hidden = " · 图层已隐藏" if not self.layer_drink_points.get() else ""
+        self.set_toast(f"{status} · 现存 {count} 处 · {saved}{hidden}")
 
     def _fetch_official_topo_async(self, reserve: reserves.ReserveInfo):
         def worker():
@@ -1269,72 +1320,26 @@ class COTWNotebookApp:
                 self.root.after(0, apply)
         threading.Thread(target=worker, daemon=True).start()
 
+    def _poll_trend(self):
+        if self._closed:
+            return
+        delay = self.trend.poll(self._drink_executor, self._drink_context())
+        self.root.after(delay, self._poll_trend)
+
     def _refresh_species_list(self):
-        query = self.search_var.get().strip().lower()
         counts = self.journal.species_counts(self.current_reserve.reserve_id)
-        self.filtered_roster = [
-            s for s in self.roster
-            if not query or query in s.zh_name.lower() or query in s.en_name.lower()
-        ]
-        self.roster_count_var.set(f"{len(self.filtered_roster)} 种")
+        self.species_combo.set("")
+        self.species_combo.configure(values=[
+            f"{sp.zh_name}   ·   Lv.{sp.animal_class}   ·   {counts.get(sp.code, 0)} 条"
+            for sp in self.roster
+        ])
+        if self.current_species in self.roster:
+            self.species_combo.current(self.roster.index(self.current_species))
 
-        for child in self.sp_inner.winfo_children():
-            child.destroy()
-        self._species_cards.clear()
-
-        for sp in self.filtered_roster:
-            is_sel = bool(self.current_species and self.current_species.code == sp.code)
-            bg = BG_CARD_ACTIVE if is_sel else BG_CARD
-            border = BORDER_GOLD if is_sel else BORDER
-
-            card = tk.Frame(self.sp_inner, bg=bg, highlightbackground=border, highlightthickness=1, cursor="hand2")
-            card.pack(fill="x", pady=3, padx=2)
-
-            stripe = tk.Frame(card, bg=ACCENT if is_sel else bg, width=4)
-            stripe.pack(side="left", fill="y")
-
-            lv_lbl = tk.Label(
-                card, text=f"{sp.animal_class}", width=2,
-                bg=ACCENT_BTN_BG if is_sel else BG_INPUT,
-                fg=ACCENT_BTN_FG if is_sel else ACCENT,
-                font=("Consolas", 9, "bold"), padx=3, pady=2,
-            )
-            lv_lbl.pack(side="left", padx=(6, 6), pady=5)
-
-            name_lbl = tk.Label(
-                card, text=sp.zh_name, bg=bg,
-                fg=ACCENT if is_sel else TEXT_MAIN,
-                font=("Microsoft YaHei UI", 9, "bold" if is_sel else "normal"),
-                anchor="w",
-            )
-            name_lbl.pack(side="left", fill="x", expand=True, pady=5)
-
-            kills = counts.get(sp.code, 0)
-            kill_lbl = None
-            if kills > 0:
-                kill_lbl = tk.Label(card, text=f"{kills}", bg="#4d2549", fg="#ffb3f6", font=("Consolas", 8, "bold"), padx=5, pady=1)
-                kill_lbl.pack(side="right", padx=(2, 6))
-
-            self._species_cards[sp.code] = (card, stripe, lv_lbl, name_lbl, kill_lbl)
-
-            widgets = [card, stripe, lv_lbl, name_lbl] + ([kill_lbl] if kill_lbl else [])
-            for w in widgets:
-                w.bind("<Button-1>", lambda _e, s=sp: self._select_species(s))
-                w.bind("<Enter>", lambda _e, code=sp.code: self._hover_species_card(code, True))
-                w.bind("<Leave>", lambda _e, code=sp.code: self._hover_species_card(code, False))
-
-    def _hover_species_card(self, code: str, entering: bool):
-        rec = self._species_cards.get(code)
-        if not rec:
-            return
-        is_sel = bool(self.current_species and self.current_species.code == code)
-        if is_sel:
-            return
-        card, stripe, _lv, name_lbl, _kill = rec
-        bg = BG_CARD_HOVER if entering else BG_CARD
-        card.configure(bg=bg, highlightbackground=BORDER_GOLD if entering else BORDER)
-        stripe.configure(bg=bg)
-        name_lbl.configure(bg=bg)
+    def _choose_species(self, _event):
+        index = self.species_combo.current()
+        if 0 <= index < len(self.roster):
+            self._select_species(self.roster[index])
 
     def _select_species(self, sp: species_db.SpeciesInfo):
         self._finish_lake_brush()
@@ -1342,16 +1347,22 @@ class COTWNotebookApp:
         self._pressure_cache_key = None
         self._fur_hover.hide_now()
 
-        # Refresh active highlight on species buttons
-        for code, (card, stripe, lv_lbl, name_lbl, _kill) in self._species_cards.items():
-            is_sel = code == sp.code
-            bg = BG_CARD_ACTIVE if is_sel else BG_CARD
-            card.configure(bg=bg, highlightbackground=BORDER_GOLD if is_sel else BORDER)
-            stripe.configure(bg=ACCENT if is_sel else bg)
-            lv_lbl.configure(bg=ACCENT_BTN_BG if is_sel else BG_INPUT, fg=ACCENT_BTN_FG if is_sel else ACCENT)
-            name_lbl.configure(bg=bg, fg=ACCENT if is_sel else TEXT_MAIN, font=("Microsoft YaHei UI", 9, "bold" if is_sel else "normal"))
+        self.species_combo.current(self.roster.index(sp))
+        self.info_notes.yview_moveto(0)
+        self.trend.sync(self._drink_context(), sp)
 
-        badge_img = species_db.render_silhouette_badge(sp.silhouette_group, size=62, animal_class=sp.animal_class)
+        portrait = max((f for f in sp.furs if f.image_path),
+                       key=lambda f: (f.gender != "female", f.probability_pct), default=None)
+        badge_img = species_db.render_silhouette_badge(sp.silhouette_group, size=62,
+                    animal_class=sp.animal_class, portrait=portrait.image_path if portrait else None)
+        self.weight_tip.place_forget()
+        pair = male_trend.profile(self._drink_context()[1], sp.code)
+        def weight_range(sex):
+            if not pair:
+                return "暂无数据"
+            lo, hi, _ = pair[sex]["weight"]
+            return f"{lo:g} – {hi:g} kg"
+        self.weight_tip.configure(text=f"公    {weight_range('male')}\n母    {weight_range('female')}")
         self._badge_tk = ImageTk.PhotoImage(badge_img)
         self.logo_label.configure(image=self._badge_tk)
 
@@ -1359,14 +1370,15 @@ class COTWNotebookApp:
 
         self.sp_zh_var.set(sp.zh_name)
         self.sp_en_var.set(f"{sp.en_name}  ·  {sp.latin}" if sp.latin else sp.en_name)
-        self.sp_meta_var.set(f"等级 Lv.{sp.animal_class}  |  最高难度 {sp.max_difficulty}  |  体重 {sp.min_weight:.0f}~{sp.max_weight:.0f} kg")
-        self.medals_var.set(f"奖牌评分：银 {sp.silver:.1f}   ·   金 {sp.gold:.1f}   ·   钻 {sp.diamond:.1f}")
+        self.medal_tip.place_forget()
+        self.medals_var.set(f"奖牌评分\n银 {sp.silver:g}    金 {sp.gold:g}    钻 {sp.diamond:g}")
         self.senses_var.set(f"感官强度：视觉 {sp.sense_sight}/5   ·   听觉 {sp.sense_hearing}/5   ·   嗅觉 {sp.sense_smell}/5")
         self.callers_var.set(f"推荐诱鸣：{' / '.join(sp.callers_zh)}")
         self.habit_var.set(f"栖息笔记：{sp.habit_note}")
 
         self._draw_schedule_bar()
-        self._populate_fur_gallery(sp)
+        if self.info_index == 1 and self._gallery_code != sp.code:
+            self._populate_fur_gallery(sp)
         self._render_map()
 
     def _update_medal_counts(self, sp: species_db.SpeciesInfo | None = None):
@@ -1381,7 +1393,8 @@ class COTWNotebookApp:
         self._pressure_cache_key = None
         self._refresh_species_list()
         self._update_medal_counts()
-        self._render_map()
+        if self._visible and self.layer_pressure.get():
+            self._render_map()
 
     def _on_hour_change(self, val):
         self.current_hour = max(0.0, min(23.99, float(val)))
@@ -1408,32 +1421,41 @@ class COTWNotebookApp:
         if not sp:
             return
         bar_top, bar_bot = 3, 21
-        colors = {"drink": "#1a4fd6", "feed": "#366127", "rest": "#4f3a18"}
-        drink_ranges = []
+        colors = {"drink": "#397eff", "feed": "#49a66c", "rest": "#886438"}
         for start, end, kind in sp.schedule:
             x0 = int((start / 24.0) * w)
             x1 = int((end / 24.0) * w)
             c.create_rectangle(x0, bar_top, x1, bar_bot, fill=colors.get(kind, "#4f3a18"), outline="")
-            if kind == "drink":
-                drink_ranges.append(f"{int(start):02d}:00-{int(end):02d}:00")
         c.create_rectangle(0, bar_top, w - 1, bar_bot, outline=BORDER, width=1)
-        for hr in (6, 12, 18):
+        for hr in (0, 6, 12, 18, 24):
             tx = int((hr / 24.0) * w)
             c.create_line(tx, bar_bot, tx, bar_bot + 3, fill=TEXT_DIM, width=1)
-            c.create_text(tx, bar_bot + 11, text=f"{hr:02d}:00", fill=TEXT_SUB, font=("Consolas", 8))
+            c.create_text(tx, bar_bot + 11, anchor="w" if hr == 0 else "e" if hr == 24 else "center", text=f"{hr:02d}:00", fill="#fff1d2", font=("Consolas", -11, "bold"))
         nx = int((self.current_hour / 24.0) * w)
-        c.create_line(nx, bar_top - 2, nx, bar_bot + 2, fill="#ff4747", width=2)
+        c.create_line(nx, bar_top - 2, nx, bar_bot + 2, fill="#ffffff", width=2)
 
-        act = species_db.activity_at_hour(sp, self.current_hour)
-        prefix = "预览" if self._scrubbing_schedule else "当前"
-        if act == "drink":
-            self.activity_badge.configure(text=f"{prefix} {format_hour(self.current_hour)} · 饮水期", fg=DEEP_BLUE_DRINK)
-        else:
-            act_zh, act_col = ACTIVITY_ZH.get(act, ("休息期", AMBER_REST))
-            self.activity_badge.configure(text=f"{prefix} {format_hour(self.current_hour)} · {act_zh}", fg=act_col)
-        self.drink_window_var.set(" / ".join(drink_ranges) if drink_ranges else "无固定饮水")
+        if self._scrubbing_schedule:
+            self._show_activity(self.current_hour)
+
+    def _preview_activity(self, event):
+        if not self._scrubbing_schedule:
+            self._show_activity(min(23.99, max(0, 24*event.x/max(1,self.sched_canvas.winfo_width()))))
+
+    def _show_activity(self, hour):
+        c = self.sched_canvas
+        c.delete("preview")
+        if not self.current_species:
+            return
+        kind = species_db.activity_at_hour(self.current_species, hour)
+        name = ACTIVITY_ZH.get(kind, ("休息期", AMBER_REST))[0]
+        width = c.winfo_width()
+        x = min(width-50, max(50, width*hour/24))
+        c.create_rectangle(x-49, 2, x+49, 22, fill=BG_INPUT, outline=ACCENT, tags="preview")
+        c.create_text(x, 12, text=f"{format_hour(hour)}  {name}", fill=TEXT_MAIN,
+                      font=("Microsoft YaHei UI", -12, "bold"), tags="preview")
 
     def _populate_fur_gallery(self, sp: species_db.SpeciesInfo):
+        self._gallery_code = sp.code
         for child in self.fur_inner.winfo_children():
             child.destroy()
         self._fur_thumbs.clear()
@@ -1600,11 +1622,6 @@ class COTWNotebookApp:
     def _norm_to_canvas(self, u: float, v: float) -> tuple[float, float]:
         left, top, dw, dh = self._map_draw_rect
         return left + u * dw, top + v * dh
-
-    def _brush_width_px(self) -> float:
-        # Strict 1:1 world-proportional width (0.42% of map span — slim, crisp rectangular ribbon)
-        _, _, dw, dh = self._map_draw_rect
-        return max(1.5, 0.0042 * float(min(dw, dh)))
 
     def _toggle_main_lake_mode(self):
         self._main_lake_mode = not self._main_lake_mode
@@ -1973,31 +1990,16 @@ class COTWNotebookApp:
         if self._drawing_draft:
             self._commit_active_draft()
 
-    def _draw_custom_marks(self):
-        c = self.map_canvas
-        c.delete("custom_marks")
-        sp = self.current_species
-        if not sp:
-            return
-        strokes = self.marks.get_strokes(self.current_reserve.reserve_id, sp.code)
-        if not strokes:
-            return
-        width = self._brush_width_px()
-        for stroke in strokes:
-            pts: list[float] = []
-            for u, v in stroke:
-                px, py = self._norm_to_canvas(u, v)
-                pts.extend([px, py])
-            if len(pts) >= 4:
-                c.create_line(
-                    *pts, fill="#ff3838", width=width, capstyle="butt", joinstyle="miter",
-                    tags="custom_marks",
-                )
-
     def _on_map_hover(self, event):
         self._hover_canvas_pos = (float(event.x), float(event.y))
         self._lake_brush_shift = bool(event.state & 0x0001)
         self._draw_lake_brush_cursor()
+        if self.live_waypoint and self.map_canvas.find_withtag("live_waypoint"):
+            if any("live_waypoint" in self.map_canvas.gettags(i) for i in
+                   self.map_canvas.find_overlapping(event.x-2, event.y-2, event.x+2, event.y+2)):
+                x, z = self.live_waypoint[1]
+                self.coord_var.set(f"游戏标记   X {x:.1f}   Z {z:.1f}")
+                return
         points = self._drink_points_at(event.x, event.y)
         if points and not self._main_lake_mode and not self._drawing_draft:
             point = points[0]
@@ -2013,8 +2015,8 @@ class COTWNotebookApp:
             elif self._main_lake_mode:
                 mode_tip = "右键涂刷 · Shift + 右键擦除"
             else:
-                mode_tip = "右键拖动绘制虚线 · 单击管理死亡点"
-            self.coord_var.set(f"X: {wpos[0]:.0f}   Z: {wpos[1]:.0f}   |   {mode_tip}")
+                mode_tip = "右拖画线 · 单击管理死亡点"
+            self.coord_var.set(f"X {wpos[0]:.0f}  Z {wpos[1]:.0f}  ·  {mode_tip}")
 
     def _on_map_right_click(self, event):
         if not self.current_species:
@@ -2081,8 +2083,6 @@ class COTWNotebookApp:
 
         sp = self.current_species
         kills = self.journal.get_kills(self.current_reserve.reserve_id, sp.code) if sp else []
-        title_sp = f" · {sp.zh_name}（已记录 {len(kills)} 杀）" if sp else ""
-        self.map_title_var.set(f"{self.current_reserve.zh_name}{title_sp}")
         self.detail_credit_var.set("")
 
         if self._map_base_img is None:
@@ -2185,10 +2185,10 @@ class COTWNotebookApp:
                     px, py = pt
                     c.create_oval(px - 2.5, py - 2.5, px + 2.5, py + 2.5, fill="#ffd6fb", outline="#5c0b42", width=1)
 
-        self._draw_custom_marks()
         self._draw_draft_strokes()
         self._draw_death_pins()
         self._draw_drink_points()
+        self._draw_waypoint()
         self._draw_player_pulse()
         if self._main_lake_mode:
             c.create_text(
@@ -2226,7 +2226,7 @@ class COTWNotebookApp:
             if species:
                 count = str(len({point.location for point in points if point.retired_at is None}))
             retired = len({point.location for point in points if point.retired_at})
-            status = f"存档 {snapshot.saved_at:%m-%d %H:%M}"
+            status = f"存档 {snapshot.saved_at:%H:%M:%S}"
             if retired:
                 status += f" · {retired} 处历史"
             if snapshot.unresolved:
@@ -2242,19 +2242,26 @@ class COTWNotebookApp:
 
         # Merge nearby display markers at the current scale. Original positions
         # remain in the detail view and separate as the map is zoomed in.
+        # Match the multiplicative wheel steps with logarithmic marker growth.
+        zoom = min(6., max(.85, self._map_zoom))
+        fraction = math.log(zoom/.85) / math.log(6/.85)
+        radius = 4.5 + 6.5*fraction
+        group_radius = 7.5 + 5.5*fraction
+        spacing = 2*group_radius
+        width, height = canvas.winfo_width(), canvas.winfo_height()
         cells = {}
         for point in points:
             center = self._world_to_canvas(point.x, point.z)
             if center is None:
                 continue
             px, py = center
-            if -12 <= px <= canvas.winfo_width() + 12 and -12 <= py <= canvas.winfo_height() + 12:
-                cells.setdefault((not bool(point.retired_at), int(px // 21), int(py // 21)), []).append((px, py, point))
+            if -16 <= px <= width + 16 and -16 <= py <= height + 16:
+                cells.setdefault((not bool(point.retired_at), int(px // spacing), int(py // spacing)), []).append((px, py, point))
         active_fill = self._drink_pulse_fill()
         for cell in sorted(cells):
             items = cells[cell]
             active = cell[0]
-            fill, outline = (active_fill, "#07353e") if active else ("#a3a3a3", "#38383c")
+            fill, outline = (active_fill, "#281631") if active else ("#a3a3a3", "#38383c")
             size = len(items)
             px = sum(item[0] for item in items) / size
             py = sum(item[1] for item in items) / size
@@ -2262,15 +2269,20 @@ class COTWNotebookApp:
             tags = ("drink_point", tag)
             shape_tags = (*tags, "live_drink_shape") if active else tags
             self._drink_markers[tag] = tuple(item[2] for item in items)
+            stroke = 1 if radius < 7 else 2
             if size == 1:
-                canvas.create_polygon(px, py - 8, px + 6, py, px + 5, py + 5,
-                                      px, py + 7, px - 5, py + 5, px - 6, py,
-                                      fill=fill, outline=outline, width=2, tags=shape_tags)
+                contour = ((0,-1.15),(.72,-.12),(.8,.32),(.62,.72),(.32,.92),
+                           (0,1),(-.32,.92),(-.62,.72),(-.8,.32),(-.72,-.12))
+                coords = [(px+radius*x, py+radius*y) for x,y in contour]
+                canvas.create_polygon(coords, fill=fill, outline=outline, width=stroke, tags=shape_tags)
             else:
-                canvas.create_oval(px - 10, py - 10, px + 10, py + 10,
-                                   fill=fill, outline=outline, width=2, tags=shape_tags)
+                r = max(group_radius, 3 + 3*len(str(size)))
+                canvas.create_oval(px-r, py-r, px+r, py+r,
+                                   fill=fill, outline=outline, width=stroke, tags=shape_tags)
                 canvas.create_text(px, py, text=str(size), fill=outline,
-                                   font=("Segoe UI", 8, "bold"), tags=tags)
+                                   font=("Segoe UI", -round(10+4*fraction), "bold"), tags=tags)
+        for tag in ("draft_marks", "death_pins", "player_pulse"):
+            canvas.tag_raise(tag)
 
     def _drink_points_at(self, x, y):
         for item in reversed(self.map_canvas.find_overlapping(x - 2, y - 2, x + 2, y + 2)):
@@ -2297,6 +2309,46 @@ class COTWNotebookApp:
             f"来源：游戏存档 · {snapshot.saved_at:%Y-%m-%d %H:%M:%S}",
             parent=self.root,
         )
+    def _current_waypoint(self):
+        point = self.live_player_reader.waypoint
+        folder = self.save_dir
+        if not point or not folder:
+            return None
+        try:
+            path = folder / "reserveworlddata_adf"
+            key = path, drink_zones._stamp(path)
+            if key != self._reserve_stamp:
+                self._live_reserve = int(drink_zones._document(path)["Reserve"])
+                self._reserve_stamp = key
+            return (folder, self._live_reserve), point
+        except Exception:
+            return None
+
+    def _draw_waypoint(self):
+        c = self.map_canvas
+        tag = "live_waypoint"
+        c.delete(tag)
+        if not self.live_waypoint or self.live_waypoint[0] != self._drink_context():
+            return
+        pos = self.live_waypoint[1]
+        point = self._world_to_canvas(*pos)
+        if not point or not self.player_world_pos:
+            return
+        x, y = point
+        if not (0 <= x <= c.winfo_width() and 0 <= y <= c.winfo_height()):
+            return
+        dist = math.dist(pos, self.player_world_pos)
+        dark = "#251033"
+        c.create_polygon(x,y,x-9,y-14,x-9,y-20,x-5,y-25,x+5,y-25,x+9,y-20,x+9,y-14,
+                         fill="#c578ff", outline=dark, width=2, tags=tag)
+        c.create_oval(x-4,y-21,x+4,y-13,fill="#fffaff",outline=dark,tags=tag)
+        tx = x+14 if x < c.winfo_width()-88 else x-14
+        label = c.create_text(tx, max(10,y-16), text=f"{dist:.0f} m", fill="#f3d9ff",
+                              anchor="w" if tx>x else "e",font=("Segoe UI",-12,"bold"),tags=tag)
+        l,t,r,b = c.bbox(label)
+        bg = c.create_rectangle(l-3,t-1,r+3,b+1,fill=dark,outline="",tags=tag)
+        c.tag_lower(bg,label)
+
     def _draw_player_pulse(self):
         c = self.map_canvas
         c.delete("player_pulse")
@@ -2313,19 +2365,18 @@ class COTWNotebookApp:
 
     def _drink_pulse_fill(self) -> str:
         glow = (1 + math.cos(math.tau * self._pulse_phase)) / 2
-        return f"#{round(78 + 46 * glow):02x}{round(183 + 57 * glow):02x}{round(212 + 43 * glow):02x}"
+        return f"#ff{round(223 + 23 * glow):02x}{round(62 + 63 * glow):02x}"
 
     def _tick_pulse(self):
         if self._closed:
+            return
+        if not self._visible:
+            self.root.after(300, self._tick_pulse)
             return
         self._poll_m_key_edge()
         self._pulse_phase = (self._pulse_phase + 0.08) % 1.0
         if self._visible and self._drink_markers and self.layer_drink_points.get():
             self.map_canvas.itemconfigure("live_drink_shape", fill=self._drink_pulse_fill())
-        if self._visible and self.player_world_pos is not None:
-            self._draw_custom_marks()
-        self._draw_draft_strokes()
-        self._draw_death_pins()
         self._draw_player_pulse()
         self.root.after(100, self._tick_pulse)
 
@@ -2337,7 +2388,8 @@ class COTWNotebookApp:
                 try:
                     pos, err = self.live_player_reader.read()
                     if not self._closed:
-                        self.root.after(0, lambda p=pos, e=err: self._update_player_state(p, e))
+                        mark = self._current_waypoint()
+                        self.root.after(0, lambda p=pos, e=err, m=mark: self._update_player_state(p, e, m))
 
                     if tick % 3 == 0:
                         fov_cfg = self.cfg.get("fov") or {}
@@ -2355,13 +2407,13 @@ class COTWNotebookApp:
                                 if res is not None and not self._closed:
                                     self.root.after(0, lambda r=res: self.set_toast(f"✓ 已自动应用 FOV（世界 {r['world_fov']} / 武器 {r['weapon_fov']}）"))
 
-                    if tick % 2 == 0 and self.save_dir:
+                    if self.save_dir:
                         added = self.journal.sync_from_save(
                             self.save_dir,
                             live_pos=pos,
                             current_reserve_id=self.current_reserve.reserve_id,
                         )
-                        if not self._closed:
+                        if tick % 2 == 0 and not self._closed and self._visible:
                             self.root.after(0, self._sync_live_clock)
                         if added > 0 and not self._closed:
                             self.root.after(0, self._refresh_after_journal_change)
@@ -2372,10 +2424,14 @@ class COTWNotebookApp:
 
         threading.Thread(target=loop, daemon=True).start()
 
-    def _update_player_state(self, pos: tuple[float, float] | None, err: str | None):
+    def _update_player_state(self, pos: tuple[float, float] | None, err: str | None, waypoint=None):
         if self._closed:
             return
+        changed = waypoint != self.live_waypoint or (waypoint and pos != self.player_world_pos)
         self.player_world_pos = pos
+        self.live_waypoint = waypoint
+        if changed and self._visible:
+            self._draw_waypoint()
         if pos is not None:
             self.live_badge.configure(text=f"● 已连接 · X:{pos[0]:.0f} Z:{pos[1]:.0f}", fg="#62e88a")
         else:
@@ -2417,6 +2473,7 @@ class COTWNotebookApp:
         if self.bino_ctrl:
             self.bino_ctrl.release()
         self._visible = True
+        self._sync_live_clock()
         if self.hotkey_mgr:
             self.hotkey_mgr.bring_console_front(self.root)
         else:
@@ -2448,6 +2505,7 @@ class COTWNotebookApp:
         self._detail_tiles.close()
         if self._drink_job is not None:
             self.root.after_cancel(self._drink_job)
+        self.trend.close()
         self._drink_executor.shutdown(wait=False, cancel_futures=True)
         self._fur_hover.hide_now()
         if self._bino_poll_job is not None:

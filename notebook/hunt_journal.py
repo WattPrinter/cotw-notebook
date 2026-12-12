@@ -122,7 +122,7 @@ class HuntJournal:
         self.db_path = Path(db_path) if db_path else paths.data_file("hunting_journal.db")
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
-        self._last_log_sig: tuple[int, int] | None = None
+        self._last_log_sig: tuple[Path, int, int] | None = None
         self._init_db()
         self._migrate_legacy_json()
 
@@ -291,16 +291,14 @@ class HuntJournal:
         if not save_dir:
             return 0
         log_path = Path(save_dir) / "hunting_log_adf"
-        if not log_path.is_file():
-            return 0
         try:
             st = log_path.stat()
-            sig = (st.st_mtime_ns, st.st_size)
+            sig = (log_path, st.st_mtime_ns, st.st_size)
             if not force and sig == self._last_log_sig:
                 return 0
             root = adf.parse_document(save.read_container(log_path).payload).parse_entry(0)
             after = log_path.stat()
-            if (after.st_mtime_ns, after.st_size) != sig:
+            if (log_path, after.st_mtime_ns, after.st_size) != sig:
                 return 0
         except Exception:
             return 0

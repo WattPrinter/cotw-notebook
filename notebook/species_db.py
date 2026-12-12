@@ -345,6 +345,8 @@ def _habit_note_for(code: str, group: str) -> str:
 
 
 def _silhouette_group_for(code: str) -> str:
+    if code in ("ANKOLE_WATUSI", "SCIMITAR_HORNED_ORYX"):
+        return code
     c = code.upper()
     if any(k in c for k in ("BISON", "BUFFALO", "BANTENG", "YAK", "WILDEBEEST", "WATUSI")):
         return "bison"
@@ -591,6 +593,19 @@ def synthetic_habitat_zones(reserve_id: int, sp: SpeciesInfo) -> list[dict]:
 
 # Crisp game-style silhouette polygons in normalized 0..100 coordinates
 _SILHOUETTE_POLYGONS: dict[str, list[tuple[float, float]]] = {
+    "SCIMITAR_HORNED_ORYX": [
+        (3,47),(8,40),(20,38),(46,40),(57,37),(68,18),(63,10),(74,15),
+        (77,14),(65,8),(45,3),(20,3),(42,1),(63,4),(77,10),(81,15),
+        (86,15),(96,26),(94,30),(81,27),(76,33),(72,50),(66,59),
+        (63,60),(65,91),(61,91),(56,62),(52,68),(50,91),(46,91),
+        (47,63),(35,65),(22,60),(18,72),(23,91),(19,91),(12,72),
+        (13,62),(8,72),(6,91),(2,91),(3,70),(7,58),(6,49),(1,67)],
+    "ANKOLE_WATUSI": [
+        (2,4),(7,20),(15,30),(28,35),(40,34),(46,36),(54,36),(60,34),
+        (72,35),(85,30),(93,20),(98,4),(98,23),(92,36),(82,44),(68,48),
+        (70,51),(86,48),(80,56),(68,59),(66,68),(60,75),(61,88),(55,94),
+        (45,94),(39,88),(40,75),(34,68),(32,59),(20,56),(14,48),(30,51),
+        (32,48),(18,44),(8,36),(2,23)],
     "bison": [
         (18, 72), (16, 56), (22, 42), (32, 32), (48, 28), (64, 30), (74, 36),
         (82, 42), (86, 50), (80, 56), (72, 58), (70, 74), (63, 74), (62, 60),
@@ -655,7 +670,7 @@ def _hex_points(cx: float, cy: float, radius: float) -> list[tuple[float, float]
 
 
 @lru_cache(maxsize=128)
-def render_silhouette_badge(group: str, size: int = 62, animal_class: int | None = None) -> Image.Image:
+def render_silhouette_badge(group: str, size: int = 62, animal_class: int | None = None, portrait: Path | None = None) -> Image.Image:
     """Render a COTW-authentic hexagonal weathered-silver species emblem with class number."""
     scale = 4
     s = size * scale
@@ -677,7 +692,26 @@ def render_silhouette_badge(group: str, size: int = 62, animal_class: int | None
     ox = cx - box / 2
     oy = cy - box / 2
     pts = [(ox + x * box / 100.0, oy + y * box / 100.0) for x, y in poly]
-    draw.polygon(pts, fill=(224, 228, 224, 255), outline=(42, 46, 44, 255))
+    mask = None
+    if portrait:
+        try:
+            with Image.open(portrait) as raw:
+                alpha = raw.convert("RGBA").getchannel("A")
+                alpha = alpha.point(lambda a: min(255, max(0, (a-80)*2)))
+                if alpha.getbbox() and alpha.getextrema()[0] == 0:
+                    mask = alpha.crop(alpha.getbbox())
+                    mask.thumbnail((int(s*.58), int(s*.49)), Image.Resampling.LANCZOS)
+        except OSError:
+            pass
+    if mask is None:
+        draw.polygon(pts, fill=(242, 240, 222, 255))
+        if group == "ANKOLE_WATUSI":
+            for x in (38, 62):
+                draw.ellipse((ox+x*box/100-5, oy+.55*box, ox+x*box/100+5, oy+.60*box), fill="#171918")
+                draw.ellipse((ox+(46 if x==38 else 54)*box/100-3, oy+.81*box,
+                              ox+(46 if x==38 else 54)*box/100+3, oy+.86*box), fill="#171918")
+    else:
+        img.paste((248, 244, 224, 255), (round(cx-mask.width/2), round(cy-mask.height/2)), mask)
 
     # Subtle weathered distress speckles on the outer hex rim (just like in-game icon)
     for i in range(18):
@@ -694,7 +728,7 @@ def render_silhouette_badge(group: str, size: int = 62, animal_class: int | None
             font = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", int(s * 0.30))
         except OSError:
             font = ImageFont.load_default()
-        tx, ty = int(s * 0.72), int(s * 0.63)
+        tx, ty = int(s * 0.72), int(s * 0.61)
         for ox_s, oy_s in ((-4, 0), (4, 0), (0, -4), (0, 4), (-3, -3), (3, 3), (-3, 3), (3, -3)):
             draw.text((tx + ox_s, ty + oy_s), num_txt, font=font, fill=(14, 16, 15, 255))
         draw.text((tx, ty), num_txt, font=font, fill=(238, 242, 238, 255))
@@ -711,27 +745,33 @@ def render_medal_icon(medal_key: str, size: int = 20) -> Image.Image:
     draw = ImageDraw.Draw(img)
     cx, cy = s / 2, s / 2
 
-    if medal_key == "silver":
-        draw.ellipse((s * 0.14, s * 0.14, s * 0.86, s * 0.86), fill=(196, 206, 214, 255), outline=(112, 124, 134, 255), width=scale)
-        draw.ellipse((s * 0.26, s * 0.26, s * 0.74, s * 0.74), outline=(240, 246, 250, 220), width=scale)
-    elif medal_key == "gold":
-        draw.ellipse((s * 0.14, s * 0.14, s * 0.86, s * 0.86), fill=(238, 192, 62, 255), outline=(148, 106, 18, 255), width=scale)
-        draw.ellipse((s * 0.26, s * 0.26, s * 0.74, s * 0.74), outline=(255, 236, 156, 230), width=scale)
+    def polygon(color, *pts):
+        draw.polygon([(x*s/24, y*s/24) for x,y in pts], fill=color)
+
+    if medal_key in ("silver", "gold"):
+        silver = medal_key == "silver"
+        dark, base, light = (("#697e96", "#bbcfe2", "#f5fbff") if silver else
+                             ("#a06012", "#f3af22", "#fff1a0"))
+        polygon("#527daa" if silver else "#c34430", (3,1),(9,1),(16,12),(10,12))
+        polygon("#8fcaff" if silver else "#ff7452", (15,1),(21,1),(14,12),(8,12))
+        draw.ellipse((s*.18,s*.32,s*.82,s*.96),fill=base,outline=light,width=scale)
+        draw.ellipse((s*.26,s*.40,s*.74,s*.88),outline=dark,width=scale)
+        polygon(light,(12,10.6),(13.4,13.8),(17,14.2),(14.3,16.6),(15,20),
+                (12,18.3),(9,20),(9.7,16.6),(7,14.2),(10.6,13.8))
     elif medal_key == "diamond":
-        pts = [(cx, s * 0.10), (s * 0.88, cy), (cx, s * 0.90), (s * 0.12, cy)]
-        draw.polygon(pts, fill=(92, 214, 255, 255), outline=(28, 118, 168, 255))
-        inner = [(cx, s * 0.24), (s * 0.74, cy), (cx, s * 0.76), (s * 0.26, cy)]
-        draw.polygon(inner, fill=(186, 242, 255, 230))
+        polygon("#57d6ff",(1,9),(6,3),(18,3),(23,9),(12,22))
+        polygon("#cefbff",(1,9),(6,3),(9,9))
+        polygon("#efffff",(6,3),(18,3),(12,9))
+        polygon("#2e82c2",(1,9),(8,9),(12,22))
+        polygon("#18a7df",(16,9),(23,9),(12,22))
+        polygon("#aaf6ff",(8,9),(16,9),(12,22))
     elif medal_key == "great_one":
-        # Crowned crimson-gold Great One emblem
-        pts = _hex_points(cx, cy, s * 0.44)
-        draw.polygon(pts, fill=(196, 38, 72, 255), outline=(255, 210, 74, 255))
-        star = []
-        for i in range(10):
-            r = s * (0.28 if i % 2 == 0 else 0.13)
-            ang = math.radians(i * 36 - 90)
-            star.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
-        draw.polygon(star, fill=(255, 218, 92, 255))
+        polygon("#ff5675",(1,6),(7,11),(12,2),(17,11),(23,6),(20,17),(4,17))
+        polygon("#ffce60",(5,16),(12,3),(19,16))
+        polygon("#a61246",(12,8),(15,12),(12,16),(9,12))
+        polygon("#ffe89c",(4,18),(20,18),(19,21),(5,21))
+        for x,y in ((2,6),(12,3),(22,6)):
+            draw.ellipse(((x-1.6)*s/24,(y-1.6)*s/24,(x+1.6)*s/24,(y+1.6)*s/24),fill="#fff1aa")
     else:
         draw.ellipse((s * 0.18, s * 0.18, s * 0.82, s * 0.82), fill=(176, 116, 68, 255), outline=(104, 64, 34, 255), width=scale)
 

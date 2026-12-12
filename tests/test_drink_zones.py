@@ -129,6 +129,13 @@ class TestRealDrinkZones(unittest.TestCase):
                     replacement.replace(zone_file)
                     wait_for(lambda: app.drink_count_var.get() == "现存饮水点 2")
 
+                    with patch.object(app, "set_toast") as toast:
+                        app._manual_refresh_drink_points()
+                        self.assertIn("正在重新读取", app.drink_status_var.get())
+                        wait_for(lambda: toast.called)
+                        self.assertIn("存档无新变化", toast.call_args.args[0])
+                        self.assertIn("现存 2 处", toast.call_args.args[0])
+
                     zone_file.write_bytes(b"interrupted write")
                     app._refresh_drink_points()
                     wait_for(lambda: "显示上次读取" in app.drink_status_var.get())
@@ -142,7 +149,7 @@ class TestRealDrinkZones(unittest.TestCase):
                     shutil.copy2(older, zone_file)
                     newer = installed_at + 2_000_000_000
                     os.utime(zone_file, ns=(newer, newer))
-                    app._refresh_drink_points()
+                    app._manual_refresh_drink_points()
                     wait_for(lambda: "1 处历史" in app.drink_status_var.get())
                     self.assertEqual(app.drink_count_var.get(), "现存饮水点 1")
                     canvas = app.map_canvas
